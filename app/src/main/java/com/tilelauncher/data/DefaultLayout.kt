@@ -44,12 +44,8 @@ object DefaultLayout {
             .take((MAX_TILES - chosen.size).coerceAtLeast(0))
             .forEach { chosen[it] = TileSize.SMALL }
 
-        val tiles = chosen.entries.mapIndexed { i, (app, size) ->
+        return chosen.entries.mapIndexed { i, (app, size) ->
             Tile(id = i + 1L, kind = TileKind.APP, size = size, app = app.key)
         }
-        // A weather tile after the first block of apps, so live tiles show up on day one.
-        val weather = Tile(id = tiles.size + 1L, kind = TileKind.WEATHER, size = TileSize.WIDE)
-        val me = Tile(id = tiles.size + 2L, kind = TileKind.ME, size = TileSize.WIDE)
-        return tiles.take(4) + weather + tiles.drop(4) + me
     }
 }

@@ -16,9 +16,6 @@ data class LauncherSettings(
     /** Bumped whenever the background image file changes; 0 means no background. */
     val backgroundVersion: Long = 0,
     val parallax: Boolean = true,
-    val liveTiles: Boolean = true,
-    /** Show notification senders and text on tiles. */
-    val notificationPreviews: Boolean = true,
     val iconStyle: IconStyle = IconStyle.GLYPH,
     val iconPack: String? = null,
     val onboarded: Boolean = false,
@@ -43,8 +40,6 @@ class SettingsRepository(context: Context) {
         columns = prefs.getInt("columns", 4),
         backgroundVersion = prefs.getLong("backgroundVersion", 0),
         parallax = prefs.getBoolean("parallax", true),
-        liveTiles = prefs.getBoolean("liveTiles", true),
-        notificationPreviews = prefs.getBoolean("notificationPreviews", true),
         iconStyle = enumOr(prefs.getString("iconStyle", null), IconStyle.GLYPH),
         iconPack = prefs.getString("iconPack", null),
         onboarded = prefs.getBoolean("onboarded", false),
@@ -57,8 +52,6 @@ class SettingsRepository(context: Context) {
             .putInt("columns", s.columns)
             .putLong("backgroundVersion", s.backgroundVersion)
             .putBoolean("parallax", s.parallax)
-            .putBoolean("liveTiles", s.liveTiles)
-            .putBoolean("notificationPreviews", s.notificationPreviews)
             .putString("iconStyle", s.iconStyle.name)
             .putString("iconPack", s.iconPack)
             .putBoolean("onboarded", s.onboarded)
@@ -72,8 +65,6 @@ class SettingsRepository(context: Context) {
             .put("theme", s.theme.name)
             .put("columns", s.columns)
             .put("parallax", s.parallax)
-            .put("liveTiles", s.liveTiles)
-            .put("notificationPreviews", s.notificationPreviews)
             .put("iconStyle", s.iconStyle.name)
 
         fun fromJson(o: JSONObject, base: LauncherSettings) = base.copy(
@@ -81,8 +72,6 @@ class SettingsRepository(context: Context) {
             theme = enumOr(o.optString("theme"), base.theme),
             columns = o.optInt("columns", base.columns).takeIf { it == 4 || it == 6 } ?: base.columns,
             parallax = o.optBoolean("parallax", base.parallax),
-            liveTiles = o.optBoolean("liveTiles", base.liveTiles),
-            notificationPreviews = o.optBoolean("notificationPreviews", base.notificationPreviews),
             iconStyle = enumOr(o.optString("iconStyle"), base.iconStyle),
         )
 

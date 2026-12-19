@@ -39,8 +39,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
     implementation("androidx.core:core-ktx:1.19.1")
-    // On-device "Me" tile summaries (Gemini Nano); unsupported phones fall back to a plain digest.
-    implementation("com.google.mlkit:genai-summarization:1.0.0-beta1")
 
     testImplementation("junit:junit:4.13.2")
+    // Le org.json d'Android est un bouchon en test unitaire : il faut la vraie bibliothèque.
+    testImplementation("org.json:json:20250517")
 }

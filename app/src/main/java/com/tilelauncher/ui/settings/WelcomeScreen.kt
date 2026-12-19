@@ -19,9 +19,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tilelauncher.ui.theme.LocalMetro
 
-/** First-run screen: what this is, and the two things that make it work best. */
+/** First-run screen: what this is, and how to make it the home screen. */
 @Composable
-fun WelcomeScreen(onMakeDefault: () -> Unit, onChoosePermissions: () -> Unit, onDone: () -> Unit) {
+fun WelcomeScreen(onMakeDefault: () -> Unit, onDone: () -> Unit) {
     val metro = LocalMetro.current
     Column(
         Modifier
@@ -36,18 +36,12 @@ fun WelcomeScreen(onMakeDefault: () -> Unit, onChoosePermissions: () -> Unit, on
     ) {
         Text("hello", fontSize = 76.sp, fontWeight = FontWeight.Light)
         Text(
-            "Tile Launcher puts live tiles on your home screen. Two things help it work best.",
+            "Tile Launcher puts your apps on your home screen as tiles.",
             fontSize = 19.sp,
         )
         Spacer(Modifier.padding(4.dp))
         Text("Make it your home screen so the home button opens it.", fontSize = 16.sp, color = metro.subtle)
         MetroButton("set as home screen", onMakeDefault)
-        Text(
-            "Live tiles can show unread counts, appointments, photos, contacts and the weather. You choose which.",
-            fontSize = 16.sp,
-            color = metro.subtle,
-        )
-        MetroButton("choose live tile permissions", onChoosePermissions)
         Spacer(Modifier.weight(1f))
         MetroButton("get started", onDone, filled = true)
     }

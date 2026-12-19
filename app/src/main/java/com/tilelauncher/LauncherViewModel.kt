@@ -1,18 +1,15 @@
 package com.tilelauncher
 
 import android.app.Application
-import android.app.SearchManager
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
-import android.os.Bundle
 import android.widget.Toast
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -36,15 +33,6 @@ import com.tilelauncher.data.StartItem
 import com.tilelauncher.data.Tile
 import com.tilelauncher.data.TileKind
 import com.tilelauncher.data.TileSize
-import com.tilelauncher.live.LiveTiles
-import com.tilelauncher.live.NotificationHub
-import com.tilelauncher.live.TileFace
-import com.tilelauncher.widgets.GlanceSnapshot
-import com.tilelauncher.widgets.GlanceWidget
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,7 +61,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val shortcuts = Shortcuts(application)
 
     val iconLoader = IconLoader(application)
-    val liveTiles = LiveTiles(application, viewModelScope)
     val widgetHost: AppWidgetHost = application.launcherApp.widgetHost
     val widgetManager: AppWidgetManager = AppWidgetManager.getInstance(application)
 
@@ -114,15 +101,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             deleteOrphanWidgets()
         }
         viewModelScope.launch {
-            settings.collect {
-                iconLoader.configure(it.iconStyle, it.iconPack)
-                liveTiles.setPreviewsEnabled(it.notificationPreviews)
-            }
+            settings.collect { iconLoader.configure(it.iconStyle, it.iconPack) }
         }
         // Package changes can add or remove icon packs and change icons.
         viewModelScope.launch {
-            repository.apps.collect { list ->
-                liveTiles.setAppLabels(list.associate { it.packageName to it.label })
+            repository.apps.collect {
                 _iconPacks.value = withContext(Dispatchers.IO) { IconPack.installed(application) }
             }
         }
@@ -138,30 +121,20 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     .mapNotNull { c -> c.app?.let(byKey::get)?.let { StartItem.App(c, it) } }
                     .takeIf { it.isNotEmpty() }
                     ?.let { StartItem.Folder(t, it) }
-                TileKind.WEATHER -> StartItem.Weather(t)
                 TileKind.WIDGET -> t.widgetId?.let { StartItem.Widget(t) }
                 // Shown while the owning app is installed for that profile.
                 TileKind.SHORTCUT -> t.shortcut
                     ?.takeIf { ref -> installed.contains(ref.packageName to ref.userSerial) }
                     ?.let { StartItem.Shortcut(t, it, t.title.orEmpty()) }
-                TileKind.ME -> StartItem.Me(t)
             }
         }
     }
 
     // --- Apps ---
 
-    fun launch(app: AppEntry, sourceBounds: Rect?, options: Bundle? = null) = repository.launch(app, sourceBounds, options)
+    fun launch(app: AppEntry, sourceBounds: Rect?) = repository.launch(app, sourceBounds)
     fun openAppInfo(app: AppEntry) = repository.openAppInfo(app)
     fun uninstall(app: AppEntry) = repository.uninstall(app)
-
-    fun launchWeather() {
-        val search = Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, "weather")
-        val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://duckduckgo.com/?q=weather"))
-        for (intent in listOf(search, web)) {
-            if (runCatching { app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
-        }
-    }
 
     // --- Layout ---
 
@@ -171,9 +144,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun dropOnto(draggedId: Long, targetId: Long) = updateTiles { LayoutOps.dropOnto(it, draggedId, targetId) }
     fun removeFromFolder(childId: Long) = updateTiles { LayoutOps.removeFromFolder(it, childId) }
     fun rename(tileId: Long, title: String) = updateTiles { LayoutOps.rename(it, tileId, title) }
-    fun setLive(tileId: Long, enabled: Boolean) = updateTiles { LayoutOps.setLive(it, tileId, enabled) }
-    fun addWeather() = updateTiles { LayoutOps.add(it, Tile(id = 0, kind = TileKind.WEATHER, size = TileSize.WIDE)) }
-    fun addMe() = updateTiles { LayoutOps.add(it, Tile(id = 0, kind = TileKind.ME, size = TileSize.WIDE)) }
 
     fun unpin(tileId: Long) {
         val removed = layout.update { LayoutOps.remove(it, tileId) }
@@ -200,7 +170,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     suspend fun shortcutsFor(app: AppEntry): List<AppShortcut> = withContext(Dispatchers.IO) { shortcuts.forApp(app) }
 
-    fun launchShortcut(ref: ShortcutRef, bounds: Rect?, options: Bundle?) = shortcuts.start(ref, bounds, options)
+    fun launchShortcut(ref: ShortcutRef, bounds: Rect?) = shortcuts.start(ref, bounds)
 
     /** Pins one of an app's own shortcuts as a tile (from the long-press menu). */
     fun pinShortcut(shortcut: AppShortcut) {
@@ -243,49 +213,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     // --- Settings ---
 
     fun updateSettings(transform: (LauncherSettings) -> LauncherSettings) = settingsRepository.update(transform)
-
-    fun refreshLiveTiles() = liveTiles.refresh()
-
-    private val glanceActive = MutableStateFlow(GlanceWidget.hasInstances(application))
-
-    fun onLauncherResumed() {
-        liveTiles.refreshCarrier()
-        glanceActive.value = GlanceWidget.hasInstances(app)
-    }
-
-    // Declared after glanceActive: property initialisers and init blocks run top to bottom.
-    init {
-        startGlanceUpdates()
-    }
-
-    /** Pushes live data to the cover-screen/home-screen glance widget while one is placed. */
-    @OptIn(FlowPreview::class)
-    private fun startGlanceUpdates() = viewModelScope.launch {
-        glanceActive.flatMapLatest { active ->
-            if (!active) emptyFlow()
-            else combine(
-                combine(settings, liveTiles.weather, liveTiles.calendar, ::Triple),
-                liveTiles.badges,
-                NotificationHub.media,
-                repository.apps,
-            ) { (s, weather, calendar), badges, playing, apps ->
-                val labels = apps.associate { it.packageName to it.label }
-                val w = weather?.faces?.firstOrNull() as? TileFace.Text
-                val next = calendar?.faces?.firstOrNull() as? TileFace.Text
-                val busiest = badges.entries.filter { it.value > 0 && it.key in labels }.sortedByDescending { it.value }
-                GlanceSnapshot(
-                    accent = s.accent,
-                    weatherTemp = w?.headline?.takeIf { it.endsWith("°") },
-                    weatherLines = w?.lines?.take(2).orEmpty(),
-                    nextTitle = next?.headline,
-                    nextWhen = next?.lines?.lastOrNull(),
-                    unread = busiest.sumOf { it.value },
-                    unreadApps = busiest.take(3).joinToString("\n") { (pkg, n) -> "${labels[pkg] ?: pkg.substringAfterLast('.')} $n" },
-                    nowPlaying = playing?.let { listOfNotNull(it.title, it.artist).joinToString(" · ") },
-                )
-            }
-        }.distinctUntilChanged().debounce(800).collect { GlanceWidget.update(app, it) }
-    }
 
     /** Copies the picked image, cropped to the screen plus room for parallax, so it survives the picker's grant. */
     fun setBackground(uri: Uri) {
@@ -368,7 +295,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     override fun onCleared() {
         repository.stop()
-        liveTiles.close()
     }
 
 }

@@ -1,15 +1,11 @@
 package com.tilelauncher.ui.settings
 
-import android.Manifest
 import android.app.role.RoleManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -54,20 +50,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import com.tilelauncher.data.IconPackInfo
 import com.tilelauncher.data.IconStyle
 import com.tilelauncher.data.LauncherSettings
 import com.tilelauncher.data.ThemeMode
-import com.tilelauncher.live.NotificationHub
-import com.tilelauncher.live.NotificationListener
 import com.tilelauncher.ui.theme.Accents
 import com.tilelauncher.ui.theme.LocalMetro
 import com.tilelauncher.ui.theme.SemiLight
 import kotlinx.coroutines.launch
 
-const val PAGE_PERMISSIONS = 3
-private val PAGES = listOf("theme", "start", "tiles", "permissions", "backup")
+private val PAGES = listOf("theme", "start", "tiles", "backup")
 
 /** WP-style pivot: big lowercase headers that slide with the pages. */
 @Composable
@@ -75,18 +67,16 @@ fun SettingsScreen(
     settings: LauncherSettings,
     onUpdate: ((LauncherSettings) -> LauncherSettings) -> Unit,
     iconPacks: List<IconPackInfo>,
-    initialPage: Int,
-    /** Changes on every resume, so permission states re-read after a trip to system settings. */
+    /** Changes on every resume, so the default-home state is re-read after a trip to system settings. */
     resumeCount: Int,
     onPickBackground: () -> Unit,
     onClearBackground: () -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit,
-    onPermissionsChanged: () -> Unit,
 ) {
     val metro = LocalMetro.current
     val scope = rememberCoroutineScope()
-    val pager = rememberPagerState(initialPage) { PAGES.size }
+    val pager = rememberPagerState { PAGES.size }
     val headerScroll = rememberScrollState()
     val headerX = remember { mutableStateListOf(*Array(PAGES.size) { 0 }) }
 
@@ -126,9 +116,8 @@ fun SettingsScreen(
                 Spacer(Modifier.height(4.dp))
                 when (PAGES[page]) {
                     "theme" -> ThemePage(settings, onUpdate)
-                    "start" -> StartPage(settings, onUpdate, onPickBackground, onClearBackground)
+                    "start" -> StartPage(settings, onUpdate, resumeCount, onPickBackground, onClearBackground)
                     "tiles" -> TilesPage(settings, onUpdate, iconPacks)
-                    "permissions" -> PermissionsPage(resumeCount, onPermissionsChanged)
                     "backup" -> BackupPage(onExport, onImport)
                 }
                 Spacer(Modifier.padding(bottom = 24.dp).windowInsetsBottomHeight(WindowInsets.navigationBars))
@@ -167,17 +156,13 @@ private fun ThemePage(settings: LauncherSettings, onUpdate: ((LauncherSettings) 
 private fun StartPage(
     settings: LauncherSettings,
     onUpdate: ((LauncherSettings) -> LauncherSettings) -> Unit,
+    resumeCount: Int,
     onPickBackground: () -> Unit,
     onClearBackground: () -> Unit,
 ) {
+    DefaultHomeRow(resumeCount)
     Toggle("show more tiles", "fit three medium tiles across instead of two", settings.columns == 6) { on ->
         onUpdate { it.copy(columns = if (on) 6 else 4) }
-    }
-    Toggle("live tiles", "tiles flip to show photos, appointments, music and more", settings.liveTiles) { on ->
-        onUpdate { it.copy(liveTiles = on) }
-    }
-    Toggle("message previews", "show who notifications are from and what they say, e.g. Outlook mail and Teams chats", settings.notificationPreviews) { on ->
-        onUpdate { it.copy(notificationPreviews = on) }
     }
     Section("start background")
     Text("A picture that shows through your tiles.", color = LocalMetro.current.subtle, fontSize = 15.sp)
@@ -205,40 +190,13 @@ private fun TilesPage(settings: LauncherSettings, onUpdate: ((LauncherSettings) 
     }
 }
 
-private data class RuntimePermission(val title: String, val why: String, val permission: String)
-
 @Composable
-private fun PermissionsPage(resumeCount: Int, onChanged: () -> Unit) {
+private fun DefaultHomeRow(resumeCount: Int) {
     val context = LocalContext.current
-    val activity = LocalActivity.current
-    val photos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
-    val runtime = listOf(
-        RuntimePermission("calendar", "next appointment on the calendar tile", Manifest.permission.READ_CALENDAR),
-        RuntimePermission("photos", "recent pictures on the photos tile", photos),
-        RuntimePermission("contacts", "contact pictures on the people tile", Manifest.permission.READ_CONTACTS),
-        RuntimePermission("location", "local forecast on the weather tile", Manifest.permission.ACCESS_COARSE_LOCATION),
-    )
-    val pending = remember { arrayOfNulls<String>(1) }
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        val asked = pending[0]
-        // Denied for good: the only way back is the app's system settings page.
-        if (!granted && asked != null && activity != null && !activity.shouldShowRequestPermissionRationale(asked)) {
-            context.startActivity(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        }
-        onChanged()
-    }
-    val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { onChanged() }
-
-    // resumeCount is read so statuses refresh after returning from system settings.
-    val statuses = remember(resumeCount) {
-        runtime.associate { it.permission to granted(context, it.permission) } +
-            mapOf("notifications" to NotificationHub.isEnabled(context), "home" to isDefaultHome(context))
-    }
-
-    PermissionRow("default home screen", "open Tile Launcher with the home button", statuses["home"] == true) {
+    val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+    // resumeCount is read so the state refreshes after returning from system settings.
+    val isDefault = remember(resumeCount) { isDefaultHome(context) }
+    PermissionRow("default home screen", "open Tile Launcher with the home button", isDefault) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val rm = context.getSystemService(RoleManager::class.java)
             roleRequest.launch(rm.createRequestRoleIntent(RoleManager.ROLE_HOME))
@@ -246,26 +204,7 @@ private fun PermissionsPage(resumeCount: Int, onChanged: () -> Unit) {
             context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
-    PermissionRow("notification access", "unread counts, and now playing on music tiles", statuses["notifications"] == true) {
-        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
-                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(context, NotificationListener::class.java).flattenToString())
-        } else {
-            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-        }
-        runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    }
-    runtime.forEach { p ->
-        PermissionRow(p.title, p.why, statuses[p.permission] == true) {
-            pending[0] = p.permission
-            request.launch(p.permission)
-        }
-    }
 }
-
-private fun granted(context: Context, permission: String) =
-    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
 private fun isDefaultHome(context: Context): Boolean {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

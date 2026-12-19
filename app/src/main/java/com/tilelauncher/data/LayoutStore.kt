@@ -37,7 +37,6 @@ class LayoutStore(context: Context) {
                         .put("id", t.id)
                         .put("kind", t.kind.name)
                         .put("size", t.size.name)
-                        .put("live", t.liveEnabled)
                         .apply {
                             t.app?.let { put("component", it.component.flattenToString()).put("user", it.userSerial) }
                             t.parentId?.let { put("parent", it) }
@@ -68,7 +67,6 @@ class LayoutStore(context: Context) {
                 title = if (o.has("title")) o.getString("title") else null,
                 widgetId = if (o.has("widget")) o.getInt("widget") else null,
                 shortcut = shortcut,
-                liveEnabled = o.optBoolean("live", true),
             )
         }
     }

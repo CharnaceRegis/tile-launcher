@@ -23,9 +23,6 @@ object LayoutOps {
     fun resize(tiles: List<Tile>, id: Long, size: TileSize): List<Tile> =
         tiles.map { if (it.id == id) it.copy(size = size) else it }
 
-    fun setLive(tiles: List<Tile>, id: Long, enabled: Boolean): List<Tile> =
-        tiles.map { if (it.id == id) it.copy(liveEnabled = enabled) else it }
-
     fun rename(tiles: List<Tile>, id: Long, title: String): List<Tile> =
         tiles.map { if (it.id == id) it.copy(title = title.trim().ifEmpty { null }) else it }
 

@@ -1,16 +1,9 @@
 package com.tilelauncher
 
-import android.Manifest
-import android.app.ActivityOptions
-import androidx.compose.ui.platform.LocalView
-import com.tilelauncher.ui.applist.rowKey
-import com.tilelauncher.ui.start.Turnstile
-import kotlinx.coroutines.delay
 import android.app.role.RoleManager
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Rect
 import android.os.Build
@@ -44,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.tilelauncher.data.AppEntry
@@ -52,7 +44,6 @@ import com.tilelauncher.data.ShortcutRef
 import com.tilelauncher.data.TileSize
 import com.tilelauncher.ui.tile.ShortcutMenuActions
 import com.tilelauncher.ui.applist.AppListScreen
-import com.tilelauncher.ui.settings.PAGE_PERMISSIONS
 import com.tilelauncher.ui.settings.SettingsScreen
 import com.tilelauncher.ui.settings.WelcomeScreen
 import com.tilelauncher.ui.start.StartActions
@@ -81,7 +72,6 @@ class MainActivity : ComponentActivity() {
     private val lifecycleEvents = MutableSharedFlow<Lifecycle.Event>(extraBufferCapacity = 8)
     private val resumed = MutableStateFlow(false)
     private val resumeCount = MutableStateFlow(0)
-    private var permissionPrint = ""
 
     /** Widget being added while the bind/configure screens are up. */
     private var pendingWidget: Pair<Int, AppWidgetProviderInfo>? = null
@@ -99,8 +89,6 @@ class MainActivity : ComponentActivity() {
                 Lifecycle.Event.ON_RESUME -> {
                     resumed.value = true
                     resumeCount.value++
-                    refreshIfPermissionsChanged()
-                    viewModel.onLauncherResumed()
                 }
                 Lifecycle.Event.ON_PAUSE -> resumed.value = false
                 else -> Unit
@@ -132,20 +120,6 @@ class MainActivity : ComponentActivity() {
     fun applySystemBars(light: Boolean) {
         val style = if (light) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT) else SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-    }
-
-    /** Live-tile sources re-read only when a permission actually changed, not on every return home. */
-    private fun refreshIfPermissionsChanged() {
-        val print = listOf(
-            Manifest.permission.READ_CALENDAR,
-            Manifest.permission.READ_CONTACTS,
-            Manifest.permission.ACCESS_COARSE_LOCATION,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE,
-        ).joinToString { (ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED).toString() }
-        if (print != permissionPrint) {
-            permissionPrint = print
-            viewModel.refreshLiveTiles()
-        }
     }
 
     fun requestDefaultHome(launcher: (Intent) -> Unit) {
@@ -220,10 +194,8 @@ private fun LauncherRoot(
         val items by viewModel.startItems.collectAsState()
         val apps by viewModel.apps.collectAsState()
         val pinned by viewModel.pinnedKeys.collectAsState()
-        val badges by viewModel.liveTiles.badges.collectAsState()
         val background by viewModel.background.collectAsState()
         val iconPacks by viewModel.iconPacks.collectAsState()
-        val isResumed by resumed.collectAsState()
         val resumes by resumeCount.collectAsState()
 
         val pager = rememberPagerState { 2 }
@@ -232,7 +204,7 @@ private fun LauncherRoot(
         val scope = rememberCoroutineScope()
         val focusManager = LocalFocusManager.current
         var query by remember { mutableStateOf("") }
-        var settingsPage by remember { mutableStateOf<Int?>(null) }
+        var settingsOpen by remember { mutableStateOf(false) }
         var widgetChoices by remember { mutableStateOf<List<AppWidgetProviderInfo>?>(null) }
 
         val pickBackground = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -246,55 +218,19 @@ private fun LauncherRoot(
         }
         val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
 
-        val view = LocalView.current
-        val turnstile = remember { Turnstile() }
-        val animationsOff = remember {
-            Settings.Global.getFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-        }
-        // Tiles hide when the launcher leaves the screen and fly in on resume. Resume (not start)
-        // is when Home/back/Recents actually lands here; on start the closing app still covers us.
-        LaunchedEffect(Unit) {
-            lifecycleEvents.collect { event ->
-                when (event) {
-                    Lifecycle.Event.ON_STOP -> if (animationsOff) turnstile.reset() else turnstile.prepareFlyIn()
-                    Lifecycle.Event.ON_RESUME -> if (!turnstile.isIdle) scope.launch { turnstile.flyIn() }
-                    else -> Unit
-                }
-            }
-        }
-
-        /** The app window grows out of the tapped tile or row. */
-        fun openOptions(bounds: Rect?): Bundle? = bounds?.let {
-            val origin = IntArray(2).also(view::getLocationInWindow)
-            ActivityOptions.makeScaleUpAnimation(view, it.left - origin[0], it.top - origin[1], it.width(), it.height()).toBundle()
-        }
-
-        fun launchAnimated(origin: Any, launch: () -> Unit) {
-            if (animationsOff || !turnstile.isIdle) {
-                launch()
-                return
-            }
-            scope.launch {
-                turnstile.out(origin, launch)
-                // The app should cover us by now; still in front means the launch failed, so come back.
-                delay(1_200)
-                if (resumed.value && turnstile.mode == Turnstile.Mode.OUT) turnstile.flyIn()
-            }
-        }
-
         // Home while already home: close overlays, then the app list, then scroll Start to the top.
         LaunchedEffect(Unit) {
             homePresses.collect { wasInFront ->
                 if (!wasInFront) {
-                    // Back from an app: land on Start without sliding the pager; the fly-in plays on resume.
-                    settingsPage = null
+                    // Back from an app: land on Start without sliding the pager.
+                    settingsOpen = false
                     widgetChoices = null
                     if (pager.currentPage != PAGE_START) pager.scrollToPage(PAGE_START)
                     return@collect
                 }
                 when {
-                    settingsPage != null || widgetChoices != null -> {
-                        settingsPage = null
+                    settingsOpen || widgetChoices != null -> {
+                        settingsOpen = false
                         widgetChoices = null
                     }
                     pager.currentPage != PAGE_START -> pager.animateScrollToPage(PAGE_START)
@@ -316,19 +252,18 @@ private fun LauncherRoot(
         BackHandler(enabled = pager.currentPage == PAGE_APPS) {
             scope.launch { pager.animateScrollToPage(PAGE_START) }
         }
-        BackHandler(enabled = settingsPage != null) { settingsPage = null }
+        BackHandler(enabled = settingsOpen) { settingsOpen = false }
 
         val shortcutMenu = remember {
             ShortcutMenuActions(
                 load = viewModel::shortcutsFor,
-                launch = { viewModel.launchShortcut(it.ref, null, null) },
+                launch = { viewModel.launchShortcut(it.ref, null) },
                 pin = viewModel::pinShortcut,
             )
         }
         val env = remember {
             TileEnv(
                 iconLoader = viewModel.iconLoader,
-                liveTiles = viewModel.liveTiles,
                 widgetHost = viewModel.widgetHost,
                 widgetManager = viewModel.widgetManager,
                 shortcutIcon = viewModel::shortcutIcon,
@@ -337,25 +272,20 @@ private fun LauncherRoot(
         }
         val actions = remember {
             object : StartActions {
-                override fun launch(app: AppEntry, bounds: Rect?) = viewModel.launch(app, bounds, openOptions(bounds))
-                override fun launchWeather() = viewModel.launchWeather()
+                override fun launch(app: AppEntry, bounds: Rect?) = viewModel.launch(app, bounds)
                 override fun unpin(tileId: Long) = viewModel.unpin(tileId)
                 override fun resize(tileId: Long, size: TileSize) = viewModel.resize(tileId, size)
                 override fun reorder(order: List<Long>) = viewModel.reorder(order)
                 override fun dropOnto(draggedId: Long, targetId: Long) = viewModel.dropOnto(draggedId, targetId)
                 override fun removeFromFolder(childId: Long) = viewModel.removeFromFolder(childId)
                 override fun rename(tileId: Long, title: String) = viewModel.rename(tileId, title)
-                override fun setLive(tileId: Long, enabled: Boolean) = viewModel.setLive(tileId, enabled)
                 override fun openAppList() {
                     scope.launch { pager.animateScrollToPage(PAGE_APPS) }
                 }
                 override fun openSettings() {
-                    settingsPage = 0
+                    settingsOpen = true
                 }
-                override fun addWeather() = viewModel.addWeather()
-                override fun addMe() = viewModel.addMe()
-                override fun launchShortcut(ref: ShortcutRef, bounds: Rect?) =
-                    viewModel.launchShortcut(ref, bounds, openOptions(bounds))
+                override fun launchShortcut(ref: ShortcutRef, bounds: Rect?) = viewModel.launchShortcut(ref, bounds)
                 override fun addWidget() {
                     widgetChoices = viewModel.installedWidgets()
                 }
@@ -376,13 +306,9 @@ private fun LauncherRoot(
                             items = items,
                             settings = settings,
                             background = background,
-                            badges = badges,
                             scrollState = startScroll,
                             env = env,
-                            visible = isResumed && pager.currentPage == PAGE_START && settingsPage == null && settings.onboarded,
                             lifecycleEvents = lifecycleEvents,
-                            turnstile = turnstile,
-                            launchAnimated = ::launchAnimated,
                             actions = actions,
                         )
                         PAGE_APPS -> AppListScreen(
@@ -392,26 +318,22 @@ private fun LauncherRoot(
                             onQueryChange = { query = it },
                             listState = appListState,
                             iconLoader = viewModel.iconLoader,
-                            turnstile = turnstile,
-                            onLaunch = { app, bounds ->
-                                launchAnimated(rowKey(app)) { viewModel.launch(app, bounds, openOptions(bounds)) }
-                            },
+                            onLaunch = viewModel::launch,
                             onPin = viewModel::pin,
                             onAppInfo = viewModel::openAppInfo,
                             onUninstall = viewModel::uninstall,
-                            onOpenSettings = { settingsPage = 0 },
+                            onOpenSettings = { settingsOpen = true },
                             shortcutMenu = shortcutMenu,
                         )
                     }
                 }
             }
 
-            settingsPage?.let { page ->
+            if (settingsOpen) {
                 SettingsScreen(
                     settings = settings,
                     onUpdate = viewModel::updateSettings,
                     iconPacks = iconPacks,
-                    initialPage = page,
                     resumeCount = resumes,
                     onPickBackground = {
                         pickBackground.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -419,17 +341,12 @@ private fun LauncherRoot(
                     onClearBackground = viewModel::clearBackground,
                     onExport = { exportFile.launch("tile-launcher-layout.json") },
                     onImport = { importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
-                    onPermissionsChanged = viewModel::refreshLiveTiles,
                 )
             }
 
             if (!settings.onboarded) {
                 WelcomeScreen(
                     onMakeDefault = { activity.requestDefaultHome(roleRequest::launch) },
-                    onChoosePermissions = {
-                        viewModel.updateSettings { it.copy(onboarded = true) }
-                        settingsPage = PAGE_PERMISSIONS
-                    },
                     onDone = { viewModel.updateSettings { it.copy(onboarded = true) } },
                 )
             }

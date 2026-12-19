@@ -28,20 +28,15 @@ enum class TileSize(val w: Int, val h: Int) {
 enum class TileKind {
     APP,
     FOLDER,
-    WEATHER,
     WIDGET,
     /** A pinned app shortcut, e.g. a Chrome web app or "New Teams chat". */
-    SHORTCUT,
-    /** The "Me" digest tile. */
-    ME;
+    SHORTCUT;
 
     /** Sizes the resize button cycles through, in WP order (medium → small → wide). */
     val sizes: List<TileSize>
         get() = when (this) {
             APP, FOLDER, SHORTCUT -> listOf(TileSize.MEDIUM, TileSize.SMALL, TileSize.WIDE)
-            WEATHER -> listOf(TileSize.MEDIUM, TileSize.WIDE)
             WIDGET -> listOf(TileSize.MEDIUM, TileSize.WIDE, TileSize.LARGE)
-            ME -> listOf(TileSize.WIDE, TileSize.MEDIUM, TileSize.LARGE)
         }
 }
 
@@ -59,7 +54,6 @@ data class Tile(
     val title: String? = null,
     val widgetId: Int? = null,
     val shortcut: ShortcutRef? = null,
-    val liveEnabled: Boolean = true,
 )
 
 /** A top-level Start tile joined with whatever it shows. */
@@ -68,8 +62,6 @@ sealed interface StartItem {
 
     data class App(override val tile: Tile, val app: AppEntry) : StartItem
     data class Folder(override val tile: Tile, val children: List<App>) : StartItem
-    data class Weather(override val tile: Tile) : StartItem
     data class Widget(override val tile: Tile) : StartItem
     data class Shortcut(override val tile: Tile, val ref: ShortcutRef, val label: String) : StartItem
-    data class Me(override val tile: Tile) : StartItem
 }

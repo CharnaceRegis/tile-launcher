@@ -7,7 +7,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Rect
-import android.os.Bundle
 import android.os.UserHandle
 import android.os.UserManager
 import android.widget.Toast
@@ -57,9 +56,9 @@ class Shortcuts(private val context: Context) {
 
     fun labelOf(info: ShortcutInfo): String = (info.shortLabel ?: info.longLabel)?.toString().orEmpty()
 
-    fun start(ref: ShortcutRef, bounds: Rect?, options: Bundle?) {
+    fun start(ref: ShortcutRef, bounds: Rect?) {
         val user = userFor(ref.userSerial)
-        runCatching { launcherApps.startShortcut(ref.packageName, ref.id, bounds, options, user ?: return) }
+        runCatching { launcherApps.startShortcut(ref.packageName, ref.id, bounds, null, user ?: return) }
             .onFailure { Toast.makeText(context, "That shortcut isn't available any more", Toast.LENGTH_SHORT).show() }
     }
 

@@ -1,13 +1,9 @@
 package com.tilelauncher.ui.applist
 
 import android.graphics.Rect
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import com.tilelauncher.ui.start.Turnstile
 import com.tilelauncher.ui.tile.ShortcutMenuActions
 import com.tilelauncher.ui.tile.ShortcutMenuItems
 import androidx.activity.compose.BackHandler
@@ -40,6 +36,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -82,11 +79,11 @@ private fun groupLetter(label: String): Char {
     return if (c in 'a'..'z') c else '#'
 }
 
-/** Key of an app's row; also the turnstile origin when launching from the list. */
-fun rowKey(app: AppEntry): String = "${app.key.component.flattenToString()}#${app.key.userSerial}"
+/** Key of an app's row. */
+private fun rowKey(app: AppEntry): String = "${app.key.component.flattenToString()}#${app.key.userSerial}"
 
 private sealed interface ListRow {
-    /** Stable, saveable key for lazy items and the turnstile origin. */
+    /** Stable, saveable key for lazy items. */
     val key: String
 
     data class Header(val letter: Char) : ListRow {
@@ -106,9 +103,7 @@ fun AppListScreen(
     onQueryChange: (String) -> Unit,
     listState: LazyListState,
     iconLoader: IconLoader,
-    /** Shared with Start: rows swing out on launch and fly back in on return. */
-    turnstile: Turnstile,
-    /** [sourceBounds] is the row's icon square in window coordinates, for the open animation. */
+    /** [sourceBounds] is the row's icon square in window coordinates. */
     onLaunch: (app: AppEntry, sourceBounds: Rect?) -> Unit,
     onPin: (AppEntry) -> Unit,
     onAppInfo: (AppEntry) -> Unit,
@@ -154,41 +149,23 @@ fun AppListScreen(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                itemsIndexed(rows, key = { _, r -> r.key }) { index, row ->
-                    // Only read the scroll position while the turnstile runs, so scrolling doesn't recompose rows.
-                    val turn = if (turnstile.isIdle) null else turnstile.transform(
-                        key = row.key,
-                        screenRow = index - listState.firstVisibleItemIndex,
-                        rightHalf = false,
-                        pivotFractionX = 0f,
-                    )
-                    Box(
-                        Modifier.graphicsLayer {
-                            if (turn != null) {
-                                rotationY = turn.rotationY
-                                alpha = turn.alpha
-                                transformOrigin = TransformOrigin(turn.pivotFractionX, 0.5f)
-                                cameraDistance = 12 * density
-                            }
-                        },
-                    ) {
-                        when (row) {
-                            is ListRow.Header -> LetterTile(
-                                letter = row.letter,
-                                onClick = { jumpOpen = true },
-                                modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
-                            )
-                            is ListRow.App -> AppRow(
-                                app = row.app,
-                                isPinned = row.app.key in pinned,
-                                iconLoader = iconLoader,
-                                onLaunch = onLaunch,
-                                onPin = onPin,
-                                onAppInfo = onAppInfo,
-                                onUninstall = onUninstall,
-                                shortcutMenu = shortcutMenu,
-                            )
-                        }
+                items(rows, key = { it.key }) { row ->
+                    when (row) {
+                        is ListRow.Header -> LetterTile(
+                            letter = row.letter,
+                            onClick = { jumpOpen = true },
+                            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
+                        )
+                        is ListRow.App -> AppRow(
+                            app = row.app,
+                            isPinned = row.app.key in pinned,
+                            iconLoader = iconLoader,
+                            onLaunch = onLaunch,
+                            onPin = onPin,
+                            onAppInfo = onAppInfo,
+                            onUninstall = onUninstall,
+                            shortcutMenu = shortcutMenu,
+                        )
                     }
                 }
                 item { Spacer(Modifier.padding(bottom = 24.dp).windowInsetsBottomHeight(WindowInsets.navigationBars)) }
