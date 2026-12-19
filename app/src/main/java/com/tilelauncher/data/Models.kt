@@ -43,6 +43,9 @@ enum class TileKind {
 /** Identifies a pinned shortcut across restarts. */
 data class ShortcutRef(val packageName: String, val id: String, val userSerial: Long)
 
+/** Width of the Start grid, in small cells. */
+const val GRID_COLUMNS = 6
+
 data class Tile(
     val id: Long,
     val kind: TileKind = TileKind.APP,
@@ -54,7 +57,15 @@ data class Tile(
     val title: String? = null,
     val widgetId: Int? = null,
     val shortcut: ShortcutRef? = null,
-)
+    /** Case du coin haut gauche ; -1 tant que la tuile n'a pas de place (enfant de dossier, place perdue). */
+    val col: Int = -1,
+    val row: Int = -1,
+) {
+    val placed: Boolean get() = col >= 0 && row >= 0
+
+    fun at(col: Int, row: Int) = copy(col = col, row = row)
+    fun unplaced() = copy(col = -1, row = -1)
+}
 
 /** A top-level Start tile joined with whatever it shows. */
 sealed interface StartItem {

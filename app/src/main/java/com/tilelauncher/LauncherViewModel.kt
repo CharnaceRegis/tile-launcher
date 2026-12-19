@@ -31,6 +31,7 @@ import com.tilelauncher.data.LayoutStore
 import com.tilelauncher.data.SettingsRepository
 import com.tilelauncher.data.StartItem
 import com.tilelauncher.data.Tile
+import com.tilelauncher.data.TilePlacement
 import com.tilelauncher.data.TileKind
 import com.tilelauncher.data.TileSize
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +50,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.io.InputStream
 import kotlin.math.max
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -72,7 +74,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Top-level Start tiles joined with their apps; tiles for uninstalled apps are hidden, not deleted. */
     val startItems: StateFlow<List<StartItem>> = combine(tiles.filterNotNull(), repository.apps) { tiles, apps ->
-        resolve(tiles, apps.associateBy { it.key })
+        val byKey = apps.associateBy { it.key }
+        // Une tuile revenue avec son application peut avoir perdu sa place entre-temps.
+        resolve(TilePlacement.settle(tiles, hiddenIds(tiles, byKey)), byKey)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val pinnedKeys: StateFlow<Set<AppKey>> = tiles.filterNotNull()
@@ -130,6 +134,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private fun hiddenIds(tiles: List<Tile>, byKey: Map<AppKey, AppEntry>): Set<Long> =
+        LayoutOps.topLevel(tiles).mapTo(HashSet()) { it.id } - resolve(tiles, byKey).mapTo(HashSet()) { it.tile.id }
+
     // --- Apps ---
 
     fun launch(app: AppEntry, sourceBounds: Rect?) = repository.launch(app, sourceBounds)
@@ -138,20 +145,27 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     // --- Layout ---
 
-    fun pin(app: AppEntry) = updateTiles { LayoutOps.pinApp(it, app.key) }
-    fun resize(tileId: Long, size: TileSize) = updateTiles { LayoutOps.resize(it, tileId, size) }
-    fun reorder(order: List<Long>) = updateTiles { LayoutOps.reorder(it, order) }
-    fun dropOnto(draggedId: Long, targetId: Long) = updateTiles { LayoutOps.dropOnto(it, draggedId, targetId) }
-    fun removeFromFolder(childId: Long) = updateTiles { LayoutOps.removeFromFolder(it, childId) }
-    fun rename(tileId: Long, title: String) = updateTiles { LayoutOps.rename(it, tileId, title) }
+    fun pin(app: AppEntry) = updateTiles { tiles, _ -> LayoutOps.pinApp(tiles, app.key) }
+    fun resize(tileId: Long, size: TileSize) = updateTiles { tiles, hidden -> LayoutOps.resize(tiles, tileId, size, hidden) }
+    fun place(tileId: Long, col: Int, row: Int) =
+        updateTiles { tiles, hidden -> TilePlacement.place(tiles, tileId, col, row, hidden) }
+    fun dropOnto(draggedId: Long, targetId: Long) = updateTiles { tiles, _ -> LayoutOps.dropOnto(tiles, draggedId, targetId) }
+    fun removeFromFolder(childId: Long) = updateTiles { tiles, _ -> LayoutOps.removeFromFolder(tiles, childId) }
+    fun rename(tileId: Long, title: String) = updateTiles { tiles, _ -> LayoutOps.rename(tiles, tileId, title) }
 
     fun unpin(tileId: Long) {
-        val removed = layout.update { LayoutOps.remove(it, tileId) }
+        val removed = layout.update(asShown { tiles, _ -> LayoutOps.remove(tiles, tileId) })
         releaseResources(removed)
     }
 
-    private fun updateTiles(transform: (List<Tile>) -> List<Tile>) {
-        layout.update(transform)
+    private fun updateTiles(transform: (List<Tile>, Set<Long>) -> List<Tile>) {
+        layout.update(asShown(transform))
+    }
+
+    /** Applies [transform] to the layout as shown on Start, along with the ids of its hidden tiles. */
+    private fun asShown(transform: (List<Tile>, Set<Long>) -> List<Tile>): (List<Tile>) -> List<Tile> = { tiles ->
+        val hidden = hiddenIds(tiles, apps.value.associateBy { it.key })
+        transform(TilePlacement.settle(tiles, hidden), hidden)
     }
 
     /** Frees what removed tiles held: widget ids, shortcut pins and cached icons. */
@@ -176,8 +190,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun pinShortcut(shortcut: AppShortcut) {
         val ref = shortcut.ref
         if (tiles.value.orEmpty().any { it.shortcut == ref }) return
-        updateTiles {
-            LayoutOps.add(it, Tile(id = 0, kind = TileKind.SHORTCUT, size = TileSize.MEDIUM, title = shortcut.label, shortcut = ref))
+        updateTiles { tiles, _ ->
+            LayoutOps.add(tiles, Tile(id = 0, kind = TileKind.SHORTCUT, size = TileSize.MEDIUM, title = shortcut.label, shortcut = ref))
         }
         val now = tiles.value.orEmpty()
         viewModelScope.launch(Dispatchers.IO) {
@@ -200,7 +214,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             info.minWidth / dp > 150 -> TileSize.WIDE
             else -> TileSize.MEDIUM
         }
-        updateTiles { LayoutOps.add(it, Tile(id = 0, kind = TileKind.WIDGET, size = size, widgetId = widgetId)) }
+        updateTiles { tiles, _ -> LayoutOps.add(tiles, Tile(id = 0, kind = TileKind.WIDGET, size = size, widgetId = widgetId)) }
     }
 
     fun deleteWidget(widgetId: Int) = widgetHost.deleteAppWidgetId(widgetId)
@@ -275,9 +289,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             val parsed = withContext(Dispatchers.IO) {
                 runCatching {
-                    val json = JSONObject(app.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() })
-                    LayoutStore.decode(json.getJSONArray("tiles")) to json.optJSONObject("settings")
-                }.getOrNull()
+                    val json = JSONObject(app.contentResolver.openInputStream(uri)!!.use { readBackup(it) })
+                    LayoutStore.restore(json.getJSONArray("tiles")) to json.optJSONObject("settings")
+                }.getOrNull()?.takeIf { (tiles, _) -> tiles.isNotEmpty() }
             }
             if (parsed == null) {
                 toast("That file isn't a Tile Launcher backup")
@@ -285,10 +299,23 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }
             val (imported, settingsJson) = parsed
             tiles.value.orEmpty().mapNotNull { it.widgetId }.forEach { widgetHost.deleteAppWidgetId(it) }
-            layout.set(LayoutOps.normalizeFolders(imported))
+            layout.set(imported)
             settingsJson?.let { o -> updateSettings { SettingsRepository.fromJson(o, it) } }
             toast("Layout imported")
         }
+    }
+
+    /** Le fichier vient du sélecteur : sa taille est bornée avant de le charger en mémoire. */
+    private fun readBackup(input: InputStream): String {
+        val buffer = ByteArray(MAX_BACKUP_BYTES + 1)
+        var length = 0
+        while (length < buffer.size) {
+            val read = input.read(buffer, length, buffer.size - length)
+            if (read < 0) break
+            length += read
+        }
+        require(length <= MAX_BACKUP_BYTES) { "Backup too large" }
+        return buffer.decodeToString(0, length)
     }
 
     private fun toast(text: String) = Toast.makeText(app, text, Toast.LENGTH_SHORT).show()
@@ -297,4 +324,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         repository.stop()
     }
 
+    private companion object {
+        const val MAX_BACKUP_BYTES = 1 shl 20
+    }
 }

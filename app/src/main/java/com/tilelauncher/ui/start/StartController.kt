@@ -1,6 +1,5 @@
 package com.tilelauncher.ui.start
 
-import android.os.SystemClock
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,9 +9,14 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import com.tilelauncher.data.GRID_COLUMNS
 import com.tilelauncher.data.StartItem
+import com.tilelauncher.data.Tile
 import com.tilelauncher.data.TileKind
+import com.tilelauncher.data.TilePlacement
+import com.tilelauncher.data.packTiles
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Where everything on the Start grid sits, in grid-local pixels. */
 class GridGeometry(
@@ -25,8 +29,7 @@ class GridGeometry(
 )
 
 fun computeGeometry(
-    items: List<StartItem>,
-    columns: Int,
+    tiles: List<Tile>,
     cell: Float,
     gap: Float,
     margin: Float,
@@ -36,7 +39,6 @@ fun computeGeometry(
 ): GridGeometry {
     val step = cell + gap
     fun span(units: Int) = units * cell + (units - 1) * gap
-    val packing = packTiles(items.map { it.tile.size }, columns)
 
     // An open folder expands below its own row, at the first row boundary no tile straddles.
     var splitRow = -1
@@ -44,13 +46,12 @@ fun computeGeometry(
     var panel: Rect? = null
     var panelShift = 0f
     if (openFolder != null) {
-        val i = items.indexOfFirst { it.tile.id == openFolder.tile.id }
-        if (i >= 0) {
-            val p = packing.placements[i]
-            var r = p.row + p.h
-            while (packing.placements.any { it.row < r && it.row + it.h > r }) r++
+        val folder = tiles.firstOrNull { it.id == openFolder.tile.id }
+        if (folder != null) {
+            var r = folder.row + folder.size.h
+            while (tiles.any { it.row < r && it.row + it.size.h > r }) r++
             splitRow = r
-            val childPacking = packTiles(openFolder.children.map { it.tile.size }, columns)
+            val childPacking = packTiles(openFolder.children.map { it.tile.size })
             val top = r * step
             val contentTop = top + panelPadding + panelTitle
             childRects = openFolder.children.withIndex().associate { (ci, child) ->
@@ -58,22 +59,22 @@ fun computeGeometry(
                 child.tile.id to Rect(Offset(cp.col * step, contentTop + cp.row * step), Size(span(cp.w), span(cp.h)))
             }
             val panelHeight = panelPadding * 2 + panelTitle + span(childPacking.rows.coerceAtLeast(1))
-            panel = Rect(-margin, top, columns * step - gap + margin, top + panelHeight)
+            panel = Rect(-margin, top, GRID_COLUMNS * step - gap + margin, top + panelHeight)
             panelShift = panelHeight + gap
         }
     }
 
-    val rects = items.withIndex().associate { (i, item) ->
-        val p = packing.placements[i]
-        val shift = if (splitRow >= 0 && p.row >= splitRow) panelShift else 0f
-        item.tile.id to Rect(Offset(p.col * step, p.row * step + shift), Size(span(p.w), span(p.h)))
+    val rects = tiles.associate { t ->
+        val shift = if (splitRow >= 0 && t.row >= splitRow) panelShift else 0f
+        t.id to Rect(Offset(t.col * step, t.row * step + shift), Size(span(t.size.w), span(t.size.h)))
     }
-    val height = if (packing.rows == 0) 0f else span(packing.rows) + if (splitRow >= 0) panelShift else 0f
+    val rows = tiles.maxOfOrNull { it.row + it.size.h } ?: 0
+    val height = if (rows == 0) 0f else span(rows) + if (splitRow >= 0) panelShift else 0f
     return GridGeometry(rects, panel, childRects, height, step)
 }
 
 /**
- * Edit mode, drag-to-reorder, drop-to-folder and the long-press menus. Pointer callbacks
+ * Edit mode, drag-to-place, drop-to-folder and the long-press menus. Pointer callbacks
  * come from a single gesture detector on the grid, so state here is the source of truth.
  */
 @Stable
@@ -89,8 +90,8 @@ class StartController {
         private set
     var folderTargetId by mutableStateOf<Long?>(null)
         private set
-    /** Top-level order while dragging (and until the saved layout catches up). */
-    var workingOrder by mutableStateOf<List<Long>?>(null)
+    /** Top-level tiles as just dropped, shown until the saved layout catches up. */
+    var droppedTiles by mutableStateOf<List<Tile>?>(null)
     /** Long press on empty space: where to show the Start menu. */
     var menuAt by mutableStateOf<Offset?>(null)
     /** Long press on a tile inside an open folder. */
@@ -99,8 +100,9 @@ class StartController {
     var finger = Offset.Zero
         private set
     private var grab = Offset.Zero
-    private var lastReorderAt = 0L
-    private var initialOrder: List<Long>? = null
+    private var dragOrigin = Offset.Zero
+    /** Faux tant que le doigt n'a pas vraiment bougé : un simple appui long ne doit jamais déplacer la tuile. */
+    private var moved = false
 
     private var geometry: GridGeometry? = null
     private var items: List<StartItem> = emptyList()
@@ -112,12 +114,6 @@ class StartController {
         this.items = items
         this.actions = actions
         this.haptics = haptics
-    }
-
-    fun ordered(items: List<StartItem>): List<StartItem> {
-        val order = workingOrder ?: return items
-        val rank = order.withIndex().associate { (i, id) -> id to i }
-        return items.sortedBy { rank[it.tile.id] ?: Int.MAX_VALUE }
     }
 
     fun exitEdit() {
@@ -152,8 +148,8 @@ class StartController {
         finger = at
         grab = at - r.topLeft
         dragTopLeft = r.topLeft
-        initialOrder = items.map { it.tile.id }
-        workingOrder = initialOrder
+        dragOrigin = at
+        moved = false
         dragId = hit.tile.id
     }
 
@@ -161,6 +157,8 @@ class StartController {
         if (dragId == null) return
         finger += amount
         dragTopLeft = finger - grab
+        val step = geometry?.step ?: return
+        if ((finger - dragOrigin).getDistance() > step / 2) moved = true
         retarget()
     }
 
@@ -179,20 +177,25 @@ class StartController {
         folderCandidateId = null
         folderTargetId = null
         if (target != null) {
-            workingOrder = initialOrder
             editingId = null
             actions?.dropOnto(id, target)
-        } else {
-            val order = workingOrder
-            if (order != null && order != initialOrder) actions?.reorder(order)
+            return
         }
+        val step = geometry?.step ?: return
+        if (!moved) return
+        val col = (dragTopLeft.x / step).roundToInt()
+        val row = (dragTopLeft.y / step).roundToInt()
+        val before = items.map { it.tile }
+        val after = TilePlacement.place(before, id, col, row)
+        if (after == before) return
+        droppedTiles = after
+        actions?.place(id, col, row)
     }
 
     fun dragCancel() {
         dragId = null
         folderCandidateId = null
         folderTargetId = null
-        workingOrder = initialOrder
     }
 
     private fun retarget() {
@@ -204,40 +207,19 @@ class StartController {
         val hovered = items.firstOrNull { it.tile.id != id && g.rects[it.tile.id]?.contains(center) == true }
         if (hovered == null) {
             setCandidate(null)
-            val bottom = g.rects.values.maxOfOrNull { it.bottom } ?: 0f
-            if (center.y > bottom) moveTo(items.lastIndex)
             return
         }
         val hr = g.rects.getValue(hovered.tile.id)
         val inner = hr.deflate(min(hr.width, hr.height) * 0.25f)
         val canGroup = dragged.tile.kind == TileKind.APP &&
             (hovered.tile.kind == TileKind.APP || hovered.tile.kind == TileKind.FOLDER)
-        if (canGroup && center in inner) {
-            setCandidate(hovered.tile.id)
-            return
-        }
-        setCandidate(null)
-        moveTo(workingOrder?.indexOf(hovered.tile.id) ?: return)
+        setCandidate(if (canGroup && center in inner) hovered.tile.id else null)
     }
 
     private fun setCandidate(id: Long?) {
         if (folderCandidateId == id) return
         folderCandidateId = id
         folderTargetId = null
-    }
-
-    private fun moveTo(to: Int) {
-        val id = dragId ?: return
-        val order = workingOrder?.toMutableList() ?: return
-        val from = order.indexOf(id)
-        if (from < 0 || from == to || to < 0) return
-        // Throttle so a tile that slides under the finger doesn't bounce straight back.
-        val now = SystemClock.uptimeMillis()
-        if (now - lastReorderAt < 180) return
-        lastReorderAt = now
-        order.removeAt(from)
-        order.add(to.coerceAtMost(order.size), id)
-        workingOrder = order
     }
 
     private fun buzz() = haptics?.performHapticFeedback(HapticFeedbackType.LongPress)

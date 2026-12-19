@@ -275,7 +275,7 @@ private fun LauncherRoot(
                 override fun launch(app: AppEntry, bounds: Rect?) = viewModel.launch(app, bounds)
                 override fun unpin(tileId: Long) = viewModel.unpin(tileId)
                 override fun resize(tileId: Long, size: TileSize) = viewModel.resize(tileId, size)
-                override fun reorder(order: List<Long>) = viewModel.reorder(order)
+                override fun place(tileId: Long, col: Int, row: Int) = viewModel.place(tileId, col, row)
                 override fun dropOnto(draggedId: Long, targetId: Long) = viewModel.dropOnto(draggedId, targetId)
                 override fun removeFromFolder(childId: Long) = viewModel.removeFromFolder(childId)
                 override fun rename(tileId: Long, title: String) = viewModel.rename(tileId, title)

@@ -103,19 +103,19 @@ s'affiche sur l'émulateur.
 - `packTiles` : l'algorithme actuel, pour la migration complète et « ranger ».
 
 **Acceptance criteria** :
-- [ ] Poser une tuile sur une autre descend celle-ci et laisse immobiles les tuiles non touchées → unit : `TilePlacementTest.kt`
-- [ ] La cascade se termine sans aucun chevauchement, sur des dispositions aléatoires à graine fixe → unit : `TilePlacementTest.kt`
-- [ ] Supprimer, déplacer ou grouper laisse le trou en place → unit : `LayoutOpsTest.kt`
-- [ ] Une nouvelle tuile arrive en fin de grille sans combler un trou situé plus haut → unit : `TilePlacementTest.kt`
-- [ ] Agrandir une tuile au bord droit la décale à gauche, puis pousse vers le bas → unit : `LayoutOpsTest.kt`
-- [ ] Un groupe prend la place et la taille de la cible ; un dossier réduit à une tuile lui rend sa place et sa taille → unit : `LayoutOpsTest.kt`
-- [ ] Une tuile masquée (application absente) ne pousse personne ; à son retour elle reprend sa place si elle est libre, sinon va en fin de grille → unit : `TilePlacementTest.kt`
-- [ ] Un fichier sans positions est rangé sur 6 colonnes dans le même ordre, sans perte de tuile → unit : `LayoutStoreTest.kt`
-- [ ] Écriture puis lecture rend les mêmes positions → unit : `LayoutStoreTest.kt`
-- [ ] Un fichier hostile (colonne négative, ligne énorme, id en double, parent qui n'est pas un dossier, trop de tuiles) donne une disposition valide ou un refus → unit : `LayoutStoreTest.kt`
-- [ ] Un import refusé laisse la disposition en place → rendu
-- [ ] Un fichier illisible est copié avant d'être remplacé → rendu
-- [ ] Après arrêt forcé et relance, la disposition est identique → rendu
+- [x] Poser une tuile sur une autre descend celle-ci et laisse immobiles les tuiles non touchées → unit : `TilePlacementTest.kt`
+- [x] La cascade se termine sans aucun chevauchement, sur des dispositions aléatoires à graine fixe → unit : `TilePlacementTest.kt`
+- [x] Supprimer, déplacer ou grouper laisse le trou en place → unit : `LayoutOpsTest.kt`
+- [x] Une nouvelle tuile arrive en fin de grille sans combler un trou situé plus haut → unit : `TilePlacementTest.kt`
+- [x] Agrandir une tuile au bord droit la décale à gauche, puis pousse vers le bas → unit : `LayoutOpsTest.kt`
+- [x] Un groupe prend la place et la taille de la cible ; un dossier réduit à une tuile lui rend sa place et sa taille → unit : `LayoutOpsTest.kt`
+- [x] Une tuile masquée (application absente) ne pousse personne ; à son retour elle reprend sa place si elle est libre, sinon va en fin de grille → unit : `TilePlacementTest.kt`
+- [x] Un fichier sans positions est rangé sur 6 colonnes dans le même ordre, sans perte de tuile → unit : `LayoutStoreTest.kt`
+- [x] Écriture puis lecture rend les mêmes positions → unit : `LayoutStoreTest.kt`
+- [x] Un fichier hostile (colonne négative, ligne énorme, id en double, parent qui n'est pas un dossier, trop de tuiles) donne une disposition valide ou un refus → unit : `LayoutStoreTest.kt`
+- [x] Un import refusé laisse la disposition en place → rendu
+- [x] Un fichier illisible est copié avant d'être remplacé → rendu
+- [x] Après arrêt forcé et relance, la disposition est identique → rendu
 
 **Done quand** : tests verts, et l'ancienne disposition de l'émulateur est reprise.
 

@@ -12,7 +12,6 @@ enum class IconStyle { GLYPH, COLOR }
 data class LauncherSettings(
     val accent: Int = 0xFF0050EF.toInt(),
     val theme: ThemeMode = ThemeMode.DARK,
-    val columns: Int = 4,
     /** Bumped whenever the background image file changes; 0 means no background. */
     val backgroundVersion: Long = 0,
     val parallax: Boolean = true,
@@ -37,7 +36,6 @@ class SettingsRepository(context: Context) {
     private fun read() = LauncherSettings(
         accent = prefs.getInt("accent", LauncherSettings().accent),
         theme = enumOr(prefs.getString("theme", null), ThemeMode.DARK),
-        columns = prefs.getInt("columns", 4),
         backgroundVersion = prefs.getLong("backgroundVersion", 0),
         parallax = prefs.getBoolean("parallax", true),
         iconStyle = enumOr(prefs.getString("iconStyle", null), IconStyle.GLYPH),
@@ -49,7 +47,6 @@ class SettingsRepository(context: Context) {
         prefs.edit()
             .putInt("accent", s.accent)
             .putString("theme", s.theme.name)
-            .putInt("columns", s.columns)
             .putLong("backgroundVersion", s.backgroundVersion)
             .putBoolean("parallax", s.parallax)
             .putString("iconStyle", s.iconStyle.name)
@@ -63,14 +60,12 @@ class SettingsRepository(context: Context) {
         fun toJson(s: LauncherSettings): JSONObject = JSONObject()
             .put("accent", s.accent)
             .put("theme", s.theme.name)
-            .put("columns", s.columns)
             .put("parallax", s.parallax)
             .put("iconStyle", s.iconStyle.name)
 
         fun fromJson(o: JSONObject, base: LauncherSettings) = base.copy(
             accent = o.optInt("accent", base.accent),
             theme = enumOr(o.optString("theme"), base.theme),
-            columns = o.optInt("columns", base.columns).takeIf { it == 4 || it == 6 } ?: base.columns,
             parallax = o.optBoolean("parallax", base.parallax),
             iconStyle = enumOr(o.optString("iconStyle"), base.iconStyle),
         )

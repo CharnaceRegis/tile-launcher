@@ -1,10 +1,15 @@
 package com.tilelauncher.data
 
 /**
- * Pure edits on the tile list. List order is Start order for top-level tiles and
- * folder order for children; the two never interleave meaningfully.
+ * Pure edits on the tile list. Top-level tiles sit at their own col/row; list order only
+ * matters for a folder's children.
  */
 object LayoutOps {
+
+    /** Plafond commun à la lecture et à l'ajout : ce qui est enregistré doit rester relisible. */
+    const val MAX_TILES = 500
+
+    private const val MAX_ID = 1L shl 53
 
     fun nextId(tiles: List<Tile>): Long = (tiles.maxOfOrNull { it.id } ?: 0) + 1
 
@@ -12,40 +17,29 @@ object LayoutOps {
 
     fun pinApp(tiles: List<Tile>, key: AppKey): List<Tile> =
         if (tiles.any { it.app == key }) tiles
-        else tiles + Tile(id = nextId(tiles), kind = TileKind.APP, size = TileSize.MEDIUM, app = key)
+        else add(tiles, Tile(id = 0, kind = TileKind.APP, size = TileSize.MEDIUM, app = key))
 
-    fun add(tiles: List<Tile>, tile: Tile): List<Tile> = tiles + tile.copy(id = nextId(tiles))
+    /** Adds a tile after the last one on Start. */
+    fun add(tiles: List<Tile>, tile: Tile): List<Tile> =
+        if (tiles.size >= MAX_TILES) tiles
+        else tiles + TilePlacement.firstFree(tiles, tile.copy(id = nextId(tiles)))
 
     /** Removes a tile; removing a folder removes everything in it. */
     fun remove(tiles: List<Tile>, id: Long): List<Tile> =
         normalizeFolders(tiles.filterNot { it.id == id || it.parentId == id })
 
-    fun resize(tiles: List<Tile>, id: Long, size: TileSize): List<Tile> =
-        tiles.map { if (it.id == id) it.copy(size = size) else it }
+    /** Changes a top-level tile's size: shifted left if it would overflow, then pushing what it covers. */
+    fun resize(tiles: List<Tile>, id: Long, size: TileSize, hidden: Set<Long> = emptySet()): List<Tile> {
+        val tile = tiles.firstOrNull { it.id == id } ?: return tiles
+        return TilePlacement.place(tiles.map { if (it.id == id) it.copy(size = size) else it }, id, tile.col, tile.row, hidden)
+    }
 
     fun rename(tiles: List<Tile>, id: Long, title: String): List<Tile> =
         tiles.map { if (it.id == id) it.copy(title = title.trim().ifEmpty { null }) else it }
 
-    /** Moves a top-level tile to [toIndex] among top-level tiles. */
-    fun move(tiles: List<Tile>, id: Long, toIndex: Int): List<Tile> {
-        val top = topLevel(tiles).toMutableList()
-        val from = top.indexOfFirst { it.id == id }
-        if (from < 0) return tiles
-        val tile = top.removeAt(from)
-        top.add(toIndex.coerceIn(0, top.size), tile)
-        return top + tiles.filter { it.parentId != null }
-    }
-
-    /** Applies a full top-level order (ids), e.g. after a drag. Unknown ids keep their relative order at the end. */
-    fun reorder(tiles: List<Tile>, order: List<Long>): List<Tile> {
-        val rank = order.withIndex().associate { (i, id) -> id to i }
-        val top = topLevel(tiles).sortedBy { rank[it.id] ?: Int.MAX_VALUE }
-        return top + tiles.filter { it.parentId != null }
-    }
-
     /**
      * Drops app tile [draggedId] onto [targetId]. Onto a folder it joins the folder; onto
-     * another app tile the two become a new folder in the target's place.
+     * another app tile the two become a new folder with the target's place and size.
      */
     fun dropOnto(tiles: List<Tile>, draggedId: Long, targetId: Long): List<Tile> {
         val dragged = tiles.firstOrNull { it.id == draggedId } ?: return tiles
@@ -54,11 +48,11 @@ object LayoutOps {
         return when (target.kind) {
             TileKind.FOLDER -> {
                 val rest = tiles.filterNot { it.id == draggedId }
-                normalizeFolders(rest + dragged.copy(parentId = target.id))
+                normalizeFolders(rest + dragged.unplaced().copy(parentId = target.id))
             }
             TileKind.APP -> {
-                if (target.parentId != null) return tiles
-                val folder = Tile(id = nextId(tiles), kind = TileKind.FOLDER, size = TileSize.MEDIUM)
+                if (target.parentId != null || tiles.size >= MAX_TILES) return tiles
+                val folder = Tile(id = nextId(tiles), kind = TileKind.FOLDER, size = target.size, col = target.col, row = target.row)
                 val out = ArrayList<Tile>(tiles.size + 1)
                 for (t in tiles) {
                     when (t.id) {
@@ -67,25 +61,23 @@ object LayoutOps {
                         else -> out += t
                     }
                 }
-                out += target.copy(parentId = folder.id)
-                out += dragged.copy(parentId = folder.id)
+                out += target.unplaced().copy(parentId = folder.id)
+                out += dragged.unplaced().copy(parentId = folder.id)
                 normalizeFolders(out)
             }
             else -> tiles
         }
     }
 
-    /** Moves a folder child back onto Start, right after its folder. */
+    /** Moves a folder child back onto Start, after the last tile. */
     fun removeFromFolder(tiles: List<Tile>, childId: Long): List<Tile> {
         val child = tiles.firstOrNull { it.id == childId } ?: return tiles
-        val folderId = child.parentId ?: return tiles
-        val out = tiles.filterNot { it.id == childId }.toMutableList()
-        val at = out.indexOfFirst { it.id == folderId }
-        out.add(at + 1, child.copy(parentId = null))
-        return normalizeFolders(out)
+        if (child.parentId == null) return tiles
+        val rest = tiles.filterNot { it.id == childId }
+        return normalizeFolders(rest + TilePlacement.firstFree(rest, child.copy(parentId = null)))
     }
 
-    /** Empty folders disappear; a folder with one tile is replaced by that tile. */
+    /** Empty folders disappear; a folder with one tile is replaced by that tile, at the folder's place and size. */
     fun normalizeFolders(tiles: List<Tile>): List<Tile> {
         val folderIds = tiles.filter { it.kind == TileKind.FOLDER }.mapTo(HashSet()) { it.id }
         val childCount = tiles.filter { it.parentId != null }.groupingBy { it.parentId!! }.eachCount()
@@ -94,7 +86,7 @@ object LayoutOps {
             when {
                 t.kind == TileKind.FOLDER -> when (childCount[t.id] ?: 0) {
                     0 -> Unit
-                    1 -> out += tiles.first { it.parentId == t.id }.copy(parentId = null)
+                    1 -> out += tiles.first { it.parentId == t.id }.copy(parentId = null, size = t.size, col = t.col, row = t.row)
                     else -> out += t
                 }
                 t.parentId == null -> out += t
@@ -103,5 +95,23 @@ object LayoutOps {
             }
         }
         return out
+    }
+
+    /**
+     * Rend valide une disposition lue dans un fichier, qui n'est jamais fiable : sauvegarde restaurée,
+     * import, ancienne version sans positions. Seule une tuile d'application peut être dans un dossier.
+     */
+    fun repair(tiles: List<Tile>): List<Tile> {
+        val unique = tiles.filter { it.id in 1..MAX_ID }.distinctBy { it.id }
+        val folderIds = unique.filter { it.kind == TileKind.FOLDER }.mapTo(HashSet()) { it.id }
+        val sound = unique.map { t ->
+            t.copy(
+                size = if (t.size in t.kind.sizes) t.size else TileSize.MEDIUM,
+                parentId = t.parentId?.takeIf { t.kind == TileKind.APP && it in folderIds },
+            )
+        }
+        val settled = TilePlacement.settle(normalizeFolders(sound))
+        // Une tuile posée tout en bas peut repousser les autres au-delà du plafond : tout est alors rangé.
+        return if (settled.any { it.row + it.size.h > TilePlacement.MAX_ROWS }) TilePlacement.pack(settled) else settled
     }
 }

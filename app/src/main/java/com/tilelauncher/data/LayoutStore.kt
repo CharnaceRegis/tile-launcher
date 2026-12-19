@@ -11,10 +11,14 @@ import java.io.File
 class LayoutStore(context: Context) {
 
     private val file = AtomicFile(File(context.filesDir, "start_layout.json"))
+    private val unreadable = File(context.filesDir, "start_layout.unreadable.json")
 
     fun load(): List<Tile>? {
         if (!file.baseFile.exists()) return null
-        return runCatching { decode(JSONArray(file.readFully().decodeToString())) }.getOrNull()
+        return runCatching { restore(JSONArray(file.readFully().decodeToString())) }
+            // Une disposition faite à la main ne se reconstruit pas : en garder une copie avant qu'elle soit remplacée.
+            .onFailure { runCatching { file.baseFile.copyTo(unreadable, overwrite = true) } }
+            .getOrNull()
     }
 
     fun save(tiles: List<Tile>) {
@@ -40,6 +44,7 @@ class LayoutStore(context: Context) {
                         .apply {
                             t.app?.let { put("component", it.component.flattenToString()).put("user", it.userSerial) }
                             t.parentId?.let { put("parent", it) }
+                            if (t.placed) put("col", t.col).put("row", t.row)
                             t.title?.let { put("title", it) }
                             t.widgetId?.let { put("widget", it) }
                             t.shortcut?.let { put("scPkg", it.packageName).put("scId", it.id).put("scUser", it.userSerial) }
@@ -47,6 +52,12 @@ class LayoutStore(context: Context) {
                 )
             }
             return array
+        }
+
+        /** Reads a layout from an untrusted file; throws if it isn't one. */
+        fun restore(array: JSONArray): List<Tile> {
+            require(array.length() <= LayoutOps.MAX_TILES) { "Too many tiles" }
+            return LayoutOps.repair(decode(array))
         }
 
         fun decode(array: JSONArray): List<Tile> = (0 until array.length()).mapNotNull { i ->
@@ -67,6 +78,8 @@ class LayoutStore(context: Context) {
                 title = if (o.has("title")) o.getString("title") else null,
                 widgetId = if (o.has("widget")) o.getInt("widget") else null,
                 shortcut = shortcut,
+                col = o.optInt("col", -1),
+                row = o.optInt("row", -1),
             )
         }
     }

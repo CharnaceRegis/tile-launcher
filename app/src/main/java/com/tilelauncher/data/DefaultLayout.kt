@@ -44,8 +44,10 @@ object DefaultLayout {
             .take((MAX_TILES - chosen.size).coerceAtLeast(0))
             .forEach { chosen[it] = TileSize.SMALL }
 
-        return chosen.entries.mapIndexed { i, (app, size) ->
-            Tile(id = i + 1L, kind = TileKind.APP, size = size, app = app.key)
-        }
+        return TilePlacement.pack(
+            chosen.entries.mapIndexed { i, (app, size) ->
+                Tile(id = i + 1L, kind = TileKind.APP, size = size, app = app.key)
+            },
+        )
     }
 }

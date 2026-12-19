@@ -7,7 +7,7 @@ An Android home screen inspired by the Windows Phone 8.1 Start screen. See [docs
 ## Features
 
 **Start screen**
-- Small, medium and wide tiles in a flow layout. 4 columns, or 6 with "show more tiles".
+- Small, medium and wide tiles on a 6-column grid. Each tile stays where you put it, gaps included.
 - Accent color (the 20 WP colors), dark/light/system theme, Selawik font.
 - Tilt on press.
 - Background picture that shows through the tiles, with optional parallax.
@@ -15,7 +15,7 @@ An Android home screen inspired by the Windows Phone 8.1 Start screen. See [docs
 **Edit mode** (long-press a tile)
 - The selected tile lifts and the others recede.
 - Corner buttons: unpin, resize, and a "…" menu (app shortcuts, rename folder).
-- Drag to reorder, with auto-scroll at the screen edges.
+- Drag a tile anywhere, with auto-scroll at the screen edges. Tiles in the way move down.
 - Rest a dragged app on another app or folder for about half a second, then drop, to group them.
 - Back or tapping empty space leaves edit mode.
 

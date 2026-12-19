@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import com.tilelauncher.data.AppEntry
+import com.tilelauncher.data.GRID_COLUMNS
 import com.tilelauncher.data.IconLoader
 import com.tilelauncher.data.LauncherSettings
 import com.tilelauncher.data.StartItem
@@ -90,12 +91,17 @@ private val ScreenMargin = 12.dp
 private val TileGap = 6.dp
 private val PanelPadding = 12.dp
 private val PanelTitle = 44.dp
+private val LabelSize = 11.sp
+
+// ponytail: Compose refuse une hauteur au-delà d'environ 262 000 px. Une grille plus haute est coupée ici
+// (plus de 1 000 lignes sur un téléphone) ; passer à une liste paresseuse si ce cas devient réel.
+private const val MAX_GRID_PX = 200_000f
 
 interface StartActions {
     fun launch(app: AppEntry, bounds: Rect?)
     fun unpin(tileId: Long)
     fun resize(tileId: Long, size: TileSize)
-    fun reorder(order: List<Long>)
+    fun place(tileId: Long, col: Int, row: Int)
     fun dropOnto(draggedId: Long, targetId: Long)
     fun removeFromFolder(childId: Long)
     fun rename(tileId: Long, title: String)
@@ -137,14 +143,12 @@ fun StartScreen(
     LaunchedEffect(Unit) {
         lifecycleEvents.collect { if (it == Lifecycle.Event.ON_STOP) controller.exitEdit() }
     }
-    // The saved layout caught up with the drag; drop the local order.
+    // The saved layout caught up with the drop; forget the local copy.
     LaunchedEffect(items) {
-        if (controller.dragId == null) controller.workingOrder = null
+        controller.droppedTiles = null
     }
 
-    val displayItems = controller.ordered(items)
-    val columns = settings.columns
-    val labelSize = if (columns == 6) 11.sp else 13.sp
+    val tiles = controller.droppedTiles ?: items.map { it.tile }
 
     fun onTileTap(item: StartItem, bounds: Rect?) {
         if (controller.editingId != null) {
@@ -164,12 +168,11 @@ fun StartScreen(
         val viewportPx = constraints.maxHeight.toFloat()
         val marginPx = with(density) { ScreenMargin.toPx() }
         val gapPx = with(density) { TileGap.toPx() }
-        val cellPx = (widthPx - 2 * marginPx - (columns - 1) * gapPx) / columns
-        val openFolder = displayItems.firstOrNull { it.tile.id == controller.openFolderId } as? StartItem.Folder
-        val geometry = remember(displayItems.map { it.tile }, openFolder?.children?.map { it.tile }, columns, cellPx) {
+        val cellPx = (widthPx - 2 * marginPx - (GRID_COLUMNS - 1) * gapPx) / GRID_COLUMNS
+        val openFolder = items.firstOrNull { it.tile.id == controller.openFolderId } as? StartItem.Folder
+        val geometry = remember(tiles, openFolder?.children?.map { it.tile }, cellPx) {
             computeGeometry(
-                items = displayItems,
-                columns = columns,
+                tiles = tiles,
                 cell = cellPx,
                 gap = gapPx,
                 margin = marginPx,
@@ -178,7 +181,7 @@ fun StartScreen(
                 panelTitle = with(density) { PanelTitle.toPx() },
             )
         }
-        controller.bind(geometry, displayItems, actions, haptics)
+        controller.bind(geometry, items, actions, haptics)
 
         val backdrop = remember(background, settings.parallax, viewportPx) {
             background?.let { img ->
@@ -187,7 +190,7 @@ fun StartScreen(
             }
         }
 
-        // Grouping needs a short rest over the target, so tiles sliding under the finger mid-reorder don't merge.
+        // Grouping needs a short rest over the target, so tiles merely crossed by the drag don't merge.
         LaunchedEffect(controller.folderCandidateId) {
             val candidate = controller.folderCandidateId ?: return@LaunchedEffect
             delay(450)
@@ -214,7 +217,7 @@ fun StartScreen(
         val topInset = with(density) { WindowInsets.statusBars.getTop(this).toFloat() }
         val bottomInset = with(density) { WindowInsets.navigationBars.getBottom(this).toFloat() }
         val chromePx = with(density) { (24 + 80).dp.toPx() }
-        val gridHeightPx = maxOf(geometry.height, viewportPx - topInset - bottomInset - chromePx)
+        val gridHeightPx = maxOf(geometry.height, viewportPx - topInset - bottomInset - chromePx).coerceAtMost(MAX_GRID_PX)
 
         Column(
             Modifier
@@ -243,10 +246,10 @@ fun StartScreen(
                     },
             ) {
                 openFolder?.let { folder ->
-                    FolderPanel(folder, geometry, labelSize, env, backdrop, controller, actions, onRename = { renameId = folder.tile.id })
+                    FolderPanel(folder, geometry, LabelSize, env, backdrop, controller, actions, onRename = { renameId = folder.tile.id })
                 }
 
-                displayItems.filter { it.tile.id in geometry.rects }.forEach { item ->
+                items.filter { it.tile.id in geometry.rects }.forEach { item ->
                     key(item.tile.id) {
                         val rect = geometry.rects.getValue(item.tile.id)
                         val isDragged = controller.dragId == item.tile.id
@@ -285,7 +288,7 @@ fun StartScreen(
                                 env = env,
                                 backdrop = backdrop,
                                 editing = editing,
-                                labelSize = labelSize,
+                                labelSize = LabelSize,
                                 onTap = { bounds -> onTileTap(item, bounds) },
                             )
                         }
@@ -293,7 +296,7 @@ fun StartScreen(
                 }
 
                 // Edit-mode corner buttons on the selected tile.
-                val selected = displayItems.firstOrNull { it.tile.id == controller.editingId }
+                val selected = items.firstOrNull { it.tile.id == controller.editingId }
                 val selectedRect = selected?.let { geometry.rects[it.tile.id] }
                 if (selected != null && selectedRect != null && controller.dragId == null) {
                     val half = with(density) { (EditButtonSize / 2).toPx() }

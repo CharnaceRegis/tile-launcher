@@ -161,9 +161,6 @@ private fun StartPage(
     onClearBackground: () -> Unit,
 ) {
     DefaultHomeRow(resumeCount)
-    Toggle("show more tiles", "fit three medium tiles across instead of two", settings.columns == 6) { on ->
-        onUpdate { it.copy(columns = if (on) 6 else 4) }
-    }
     Section("start background")
     Text("A picture that shows through your tiles.", color = LocalMetro.current.subtle, fontSize = 15.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
