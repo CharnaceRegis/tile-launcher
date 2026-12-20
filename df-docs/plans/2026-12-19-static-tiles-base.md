@@ -2,7 +2,7 @@
 assignee: CharnaceRegis
 created: 2026-12-19
 sensible: oui
-status: in-progress
+status: done
 feature: static-tiles
 spec: —
 adr: —
@@ -215,3 +215,19 @@ Issus de la relecture du plan (risque jugé faible).
 - **Fichier de disposition illisible** : copié à côté avant de repartir sur la disposition par défaut. *Pourquoi* : une disposition faite à la main ne se reconstruit pas.
 - **Retraits en premier** : *Pourquoi* : les phases suivantes touchent les mêmes fichiers, devenus plus petits.
 - **Finitions et démarrage à froid dans un second plan** : choix de l'utilisateur, « on fait la base et ensuite on affinera ».
+
+## Limites connues (reprises du park à la clôture)
+
+- Une tuile poussée au-delà de la ligne 1000 fait ranger toute la grille au
+  chargement suivant (`LayoutOps.repair`) : les trous sont perdus.
+- Une nouvelle tuile se place à partir de la ligne de la dernière tuile en ordre
+  de lecture, pas sous la plus basse : à côté d'une tuile haute, elle peut
+  arriver un peu au-dessus du bas de la grille.
+- Si l'application survolée est désinstallée pendant le maintien, le téléphone
+  vibre pour rien ; le lâcher ne change rien.
+- Théorique, aucun chemin trouvé : `sizeMenuOpen` (comme `moreMenuOpen`) n'est pas
+  remis à faux si la sélection disparaît menu ouvert.
+- « Ranger » peut faire remonter une petite tuile dans un trou laissé par une plus
+  large (`packTiles`).
+- Mineurs ouverts de la revue : `df-docs/reviews/2026-12-20-review-static-tiles-base.md`
+  (#6 à #14).
