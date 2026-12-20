@@ -1,5 +1,7 @@
 package com.tilelauncher.data
 
+import kotlin.math.roundToInt
+
 data class Placement(val col: Int, val row: Int, val w: Int, val h: Int)
 
 class Packing(val placements: List<Placement>, val rows: Int)
@@ -60,12 +62,16 @@ object TilePlacement {
             a.col < b.col + b.size.w && b.col < a.col + a.size.w &&
             a.row < b.row + b.size.h && b.row < a.row + a.size.h
 
+    /** La case la plus proche d'une position en cases, la tuile tenant entière dans la grille. */
+    fun nearest(tile: Tile, col: Float, row: Float): Tile = tile.at(
+        col.roundToInt().coerceIn(0, GRID_COLUMNS - tile.size.w),
+        row.roundToInt().coerceIn(0, MAX_ROWS - tile.size.h),
+    )
+
     /** Pose la tuile [id] sur une case, ramenée dans la grille, puis descend les seules tuiles gênées, en cascade. */
     fun place(tiles: List<Tile>, id: Long, col: Int, row: Int, hidden: Set<Long> = emptySet()): List<Tile> {
         val tile = tiles.firstOrNull { it.id == id && it.parentId == null } ?: return tiles
-        val fixed = arrayListOf(
-            tile.at(col.coerceIn(0, GRID_COLUMNS - tile.size.w), row.coerceIn(0, MAX_ROWS - tile.size.h)),
-        )
+        val fixed = arrayListOf(nearest(tile, col.toFloat(), row.toFloat()))
         // De haut en bas : une tuile descendue ne peut gêner que des tuiles pas encore traitées.
         tiles.filter { it.parentId == null && it.placed && it.id != id && it.id !in hidden }
             .sortedWith(readingOrder)
@@ -122,6 +128,9 @@ object TilePlacement {
         val byId = visible.zip(placements) { t, p -> t.at(p.col, p.row) }.associateBy { it.id }
         return tiles.map { byId[it.id] ?: it.unplaced() }
     }
+
+    /** « Ranger » : supprime les trous en suivant l'ordre de lecture de la grille. */
+    fun tidy(tiles: List<Tile>, hidden: Set<Long> = emptySet()): List<Tile> = pack(tiles.sortedWith(readingOrder), hidden)
 
     private val readingOrder = compareBy<Tile>({ it.row }, { it.col })
 

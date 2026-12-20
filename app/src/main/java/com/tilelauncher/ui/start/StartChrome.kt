@@ -5,7 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -18,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -27,11 +31,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tilelauncher.ui.theme.LocalMetro
 
 val EditButtonSize = 34.dp
+val GroupRingSize = 72.dp
 
 enum class EditGlyph { UNPIN, GROW, SHRINK, MORE }
 
@@ -102,6 +108,35 @@ fun AllAppsArrow(onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 
             drawLine(color, Offset(this.size.width, midY), Offset(this.size.width - midY, 0f), stroke, StrokeCap.Square)
             drawLine(color, Offset(this.size.width, midY), Offset(this.size.width - midY, this.size.height), stroke, StrokeCap.Square)
         }
+    }
+}
+
+/** Anneau qui se remplit pendant le maintien ; plein, lâcher la tuile crée le groupe. */
+@Composable
+fun GroupRing(progress: () -> Float, modifier: Modifier = Modifier) {
+    val metro = LocalMetro.current
+    Canvas(modifier.size(GroupRingSize)) {
+        val stroke = 6.dp.toPx()
+        val arc = Size(size.width - stroke * 2, size.height - stroke * 2)
+        drawCircle(metro.background.copy(alpha = 0.6f))
+        drawArc(metro.foreground, -90f, 360f * progress(), false, Offset(stroke, stroke), arc, style = Stroke(stroke))
+    }
+}
+
+/** Bandeau en bas de Start, le temps de revenir sur un rangement. */
+@Composable
+fun UndoBar(message: String, onUndo: () -> Unit, modifier: Modifier = Modifier) {
+    val metro = LocalMetro.current
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(metro.chrome)
+            .navigationBarsPadding()
+            .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(message, Modifier.weight(1f), color = metro.foreground)
+        TextButton(onClick = onUndo) { Text("undo") }
     }
 }
 

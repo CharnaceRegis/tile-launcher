@@ -130,14 +130,14 @@ en `GROUP_HOLD_MS = 3000`. Une vibration signale que le groupe est prêt.
 « Ranger les tuiles » rejoint le menu d'appui long sur le vide.
 
 **Acceptance criteria** :
-- [ ] La case d'arrivée est la plus proche et reste dans les 6 colonnes → unit : `TilePlacementTest.kt`
-- [ ] Une tuile lâchée dans le vide reste sur cette case → rendu
-- [ ] Lâcher sur une tuile avant 3 s la pousse et ne crée aucun groupe → rendu
-- [ ] Maintenir 3 s remplit l'anneau, vibre, puis le lâcher crée le groupe → rendu
-- [ ] Quitter la cible remet le décompte à zéro → rendu
-- [ ] « Ranger » supprime les trous en gardant l'ordre de lecture → unit : `TilePlacementTest.kt`
-- [ ] « Annuler » après « ranger » rend la disposition précédente, trous compris → rendu
-- [ ] Un dossier ouvert ne recouvre aucune tuile et tout revient en place à la fermeture → rendu
+- [x] La case d'arrivée est la plus proche et reste dans les 6 colonnes → unit : `TilePlacementTest.kt`
+- [x] Une tuile lâchée dans le vide reste sur cette case → rendu
+- [x] Lâcher sur une tuile avant 3 s la pousse et ne crée aucun groupe → rendu
+- [x] Maintenir 3 s remplit l'anneau, vibre, puis le lâcher crée le groupe → rendu
+- [x] Quitter la cible remet le décompte à zéro → rendu
+- [x] « Ranger » supprime les trous en gardant l'ordre de lecture → unit : `TilePlacementTest.kt`
+- [x] « Annuler » après « ranger » rend la disposition précédente, trous compris → rendu
+- [x] Un dossier ouvert s'affiche au-dessus des tuiles, entier à l'écran, sans en déplacer aucune ; un appui à côté le ferme → rendu
 
 **Done quand** : tests verts et captures des gestes sur l'émulateur.
 
@@ -177,8 +177,9 @@ Sélecteur de tailles
 - **Retour visuel au lâcher** : l'enregistrement passe par un flux asynchrone.
   Garder la disposition visée en mémoire jusqu'à sa mise à jour, comme le fait
   `workingOrder` aujourd'hui, sinon la tuile revient en arrière une image.
-- **Dossier ouvert** : son panneau s'insère sous la première ligne qu'aucune tuile
-  ne traverse. Avec des tuiles très imbriquées, il peut s'ouvrir loin du dossier.
+- **Dossier ouvert** : calque au-dessus de la grille (demande de l'utilisateur après
+  essai : pousser les tuiles du dessous gênait). Il se cale sous la tuile du dossier,
+  ou au-dessus s'il manque de place.
 - **`org.json` en test** : la version d'Android est un bouchon en `unit`, d'où la
   dépendance de test.
 - **Dépôt distant** : `origin` appartient à l'auteur d'origine. Créer un fork avant

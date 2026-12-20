@@ -192,6 +192,7 @@ private fun LauncherRoot(
 
     MetroTheme(colors) {
         val items by viewModel.startItems.collectAsState()
+        val canUndoTidy by viewModel.canUndoTidy.collectAsState()
         val apps by viewModel.apps.collectAsState()
         val pinned by viewModel.pinnedKeys.collectAsState()
         val background by viewModel.background.collectAsState()
@@ -286,6 +287,9 @@ private fun LauncherRoot(
                     settingsOpen = true
                 }
                 override fun launchShortcut(ref: ShortcutRef, bounds: Rect?) = viewModel.launchShortcut(ref, bounds)
+                override fun tidy() = viewModel.tidy()
+                override fun undoTidy() = viewModel.undoTidy()
+                override fun forgetTidy() = viewModel.forgetTidy()
                 override fun addWidget() {
                     widgetChoices = viewModel.installedWidgets()
                 }
@@ -309,6 +313,7 @@ private fun LauncherRoot(
                             scrollState = startScroll,
                             env = env,
                             lifecycleEvents = lifecycleEvents,
+                            canUndoTidy = canUndoTidy,
                             actions = actions,
                         )
                         PAGE_APPS -> AppListScreen(

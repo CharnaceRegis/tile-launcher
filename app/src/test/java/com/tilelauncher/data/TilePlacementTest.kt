@@ -61,6 +61,26 @@ class TilePlacementTest {
     }
 
     @Test
+    fun nearestCellStaysInsideTheGrid() {
+        fun cell(col: Float, row: Float) = TilePlacement.nearest(tile(1, MEDIUM), col, row).let { it.col to it.row }
+        assertEquals(1 to 3, cell(1.4f, 2.6f))
+        assertEquals(0 to 0, cell(-0.8f, -3f))
+        assertEquals("une tuile de 2 s'arrête en colonne 4", 4 to 1, cell(5.2f, 1f))
+        assertEquals(TilePlacement.MAX_ROWS - 2, cell(0f, 1e9f).second)
+    }
+
+    @Test
+    fun tidyClosesHolesInReadingOrder() {
+        // La liste n'est pas dans l'ordre de la grille, et la 5 est masquée.
+        val tiles = listOf(tile(1, MEDIUM, 4, 7), tile(2, MEDIUM, 3, 0), tile(3, WIDE, 2, 4), tile(4, MEDIUM, 0, 4), tile(5, MEDIUM, 0, 0))
+        val out = TilePlacement.tidy(tiles, hidden = setOf(5))
+        // La 3, trop large pour la fin de la première ligne, descend ; la 1 bouche alors ce trou.
+        assertEquals(listOf(0 to 0, 2 to 0, 0 to 2, 4 to 0), listOf(2L, 4L, 3L, 1L).map { out.cell(it) })
+        assertEquals(5, out.size)
+        assertFalse(out.first { it.id == 5L }.placed)
+    }
+
+    @Test
     fun randomMovesNeverOverlap() {
         val random = Random(2010)
         repeat(200) {

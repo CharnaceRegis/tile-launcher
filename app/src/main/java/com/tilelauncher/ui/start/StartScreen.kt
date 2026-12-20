@@ -11,6 +11,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -49,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -68,6 +71,7 @@ import com.tilelauncher.data.LauncherSettings
 import com.tilelauncher.data.StartItem
 import com.tilelauncher.data.ShortcutRef
 import com.tilelauncher.data.TileSize
+import com.tilelauncher.data.packTiles
 import com.tilelauncher.ui.tile.ShortcutMenuActions
 import com.tilelauncher.ui.tile.ShortcutMenuItems
 import androidx.compose.foundation.Image
@@ -86,12 +90,17 @@ import com.tilelauncher.widgets.WidgetView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.isActive
+import kotlin.math.roundToInt
 
 private val ScreenMargin = 12.dp
 private val TileGap = 6.dp
 private val PanelPadding = 12.dp
 private val PanelTitle = 44.dp
+private const val SCRIM_ALPHA = 0.7f
 private val LabelSize = 11.sp
+
+/** Durée d'affichage de « undo » après un rangement. */
+private const val UNDO_MS = 8000L
 
 // ponytail: Compose refuse une hauteur au-delà d'environ 262 000 px. Une grille plus haute est coupée ici
 // (plus de 1 000 lignes sur un téléphone) ; passer à une liste paresseuse si ce cas devient réel.
@@ -109,6 +118,9 @@ interface StartActions {
     fun openSettings()
     fun addWidget()
     fun launchShortcut(ref: ShortcutRef, bounds: Rect?)
+    fun tidy()
+    fun undoTidy()
+    fun forgetTidy()
 }
 
 /** Long-lived helpers tiles need, bundled to keep signatures short. */
@@ -128,6 +140,7 @@ fun StartScreen(
     scrollState: ScrollState,
     env: TileEnv,
     lifecycleEvents: SharedFlow<Lifecycle.Event>,
+    canUndoTidy: Boolean,
     actions: StartActions,
 ) {
     val metro = LocalMetro.current
@@ -157,7 +170,7 @@ fun StartScreen(
         }
         when (item) {
             is StartItem.App -> actions.launch(item.app, bounds)
-            is StartItem.Folder -> controller.openFolderId = if (controller.openFolderId == item.tile.id) null else item.tile.id
+            is StartItem.Folder -> controller.openFolderId = item.tile.id
             is StartItem.Shortcut -> actions.launchShortcut(item.ref, bounds)
             is StartItem.Widget -> Unit
         }
@@ -170,17 +183,7 @@ fun StartScreen(
         val gapPx = with(density) { TileGap.toPx() }
         val cellPx = (widthPx - 2 * marginPx - (GRID_COLUMNS - 1) * gapPx) / GRID_COLUMNS
         val openFolder = items.firstOrNull { it.tile.id == controller.openFolderId } as? StartItem.Folder
-        val geometry = remember(tiles, openFolder?.children?.map { it.tile }, cellPx) {
-            computeGeometry(
-                tiles = tiles,
-                cell = cellPx,
-                gap = gapPx,
-                margin = marginPx,
-                openFolder = openFolder,
-                panelPadding = with(density) { PanelPadding.toPx() },
-                panelTitle = with(density) { PanelTitle.toPx() },
-            )
-        }
+        val geometry = remember(tiles, cellPx) { computeGeometry(tiles, cellPx, gapPx) }
         controller.bind(geometry, items, actions, haptics)
 
         val backdrop = remember(background, settings.parallax, viewportPx) {
@@ -190,10 +193,15 @@ fun StartScreen(
             }
         }
 
-        // Grouping needs a short rest over the target, so tiles merely crossed by the drag don't merge.
+        // Grouping needs a long rest over the target, so tiles merely crossed by the drag don't merge.
+        // Compté en temps réel : une animation serait instantanée quand le système coupe les animations.
         LaunchedEffect(controller.folderCandidateId) {
             val candidate = controller.folderCandidateId ?: return@LaunchedEffect
-            delay(450)
+            val start = withFrameNanos { it }
+            while (controller.groupProgress < 1f) {
+                val heldMs = withFrameNanos { it - start } / 1_000_000f
+                controller.groupProgress = (heldMs / GROUP_HOLD_MS).coerceAtMost(1f)
+            }
             controller.armFolder(candidate)
         }
 
@@ -245,10 +253,6 @@ fun StartScreen(
                         )
                     },
             ) {
-                openFolder?.let { folder ->
-                    FolderPanel(folder, geometry, LabelSize, env, backdrop, controller, actions, onRename = { renameId = folder.tile.id })
-                }
-
                 items.filter { it.tile.id in geometry.rects }.forEach { item ->
                     key(item.tile.id) {
                         val rect = geometry.rects.getValue(item.tile.id)
@@ -293,6 +297,26 @@ fun StartScreen(
                             )
                         }
                     }
+                }
+
+                // Case d'arrivée ; sans objet une fois le groupe prêt, qui prend la place de la cible.
+                controller.landing?.takeIf { controller.folderTargetId == null }?.let { cell ->
+                    fun span(units: Int) = with(density) { (units * cellPx + (units - 1) * gapPx).toDp() }
+                    Box(
+                        Modifier
+                            .offset { Offset(cell.col * geometry.step, cell.row * geometry.step).round() }
+                            .zIndex(1.5f)
+                            .size(span(cell.size.w), span(cell.size.h))
+                            .border(2.dp, metro.foreground),
+                    )
+                }
+                // Au-dessus de la tuile glissée, qui couvre presque toute la cible.
+                controller.folderCandidateId?.let(geometry.rects::get)?.let { rect ->
+                    val half = with(density) { (GroupRingSize / 2).toPx() }
+                    GroupRing(
+                        progress = { controller.groupProgress },
+                        Modifier.offset { (rect.center - Offset(half, half)).round() }.zIndex(3f),
+                    )
                 }
 
                 // Edit-mode corner buttons on the selected tile.
@@ -349,6 +373,10 @@ fun StartScreen(
                                 controller.menuAt = null
                                 actions.addWidget()
                             })
+                            DropdownMenuItem(text = { Text("tidy tiles") }, onClick = {
+                                controller.menuAt = null
+                                actions.tidy()
+                            })
                             DropdownMenuItem(text = { Text("launcher settings") }, onClick = {
                                 controller.menuAt = null
                                 actions.openSettings()
@@ -368,6 +396,26 @@ fun StartScreen(
                 .windowInsetsTopHeight(WindowInsets.statusBars)
                 .background(metro.background),
         )
+
+        openFolder?.let { folder ->
+            FolderOverlay(
+                folder, cellPx, gapPx, env, backdrop, controller, actions,
+                anchor = {
+                    val rect = geometry.rects[folder.tile.id]
+                    val top = gridCoords[0]?.takeIf { it.isAttached }?.localToWindow(Offset.Zero)?.y
+                    if (rect == null || top == null) 0f..0f else top + rect.top - gapPx..top + rect.bottom + gapPx
+                },
+                onRename = { renameId = folder.tile.id },
+            )
+        }
+
+        if (canUndoTidy) {
+            LaunchedEffect(Unit) {
+                delay(UNDO_MS)
+                actions.forgetTidy()
+            }
+            UndoBar("tiles tidied", actions::undoTidy, Modifier.align(Alignment.BottomCenter))
+        }
     }
 
     renameId?.let { id ->
@@ -429,55 +477,94 @@ private fun StartTile(
     }
 }
 
-/** An open folder: a full-width band below the folder's row holding its tiles. */
+/**
+ * An open folder: a full-width band over the Start screen, which stays put behind a scrim.
+ * [anchor] is the folder tile's vertical extent in the window.
+ */
 @Composable
-private fun FolderPanel(
+private fun FolderOverlay(
     folder: StartItem.Folder,
-    geometry: GridGeometry,
-    labelSize: TextUnit,
+    cellPx: Float,
+    gapPx: Float,
     env: TileEnv,
     backdrop: Backdrop?,
     controller: StartController,
     actions: StartActions,
+    anchor: () -> ClosedFloatingPointRange<Float>,
     onRename: () -> Unit,
 ) {
     val metro = LocalMetro.current
     val density = LocalDensity.current
-    val panel = geometry.panel ?: return
+    val topInset = WindowInsets.statusBars.getTop(density)
+    val bottomInset = WindowInsets.navigationBars.getBottom(density)
+    // Les enfants sont rangés en flux, sur la même grille que l'accueil.
+    val geometry = remember(folder.children, cellPx) {
+        val packing = packTiles(folder.children.map { it.tile.size })
+        computeGeometry(folder.children.mapIndexed { i, child -> child.tile.copy(col = packing.placements[i].col, row = packing.placements[i].row) }, cellPx, gapPx)
+    }
     Box(
         Modifier
-            .offset { panel.topLeft.round() }
-            .size(with(density) { panel.width.toDp() }, with(density) { panel.height.toDp() })
-            .background(metro.chrome),
-    )
-    Text(
-        folder.tile.title ?: "folder",
-        fontSize = 24.sp,
-        fontWeight = FontWeight.Light,
-        modifier = Modifier
-            .offset { IntOffset(0, (panel.top + with(density) { PanelPadding.toPx() }).toInt()) }
-            .pointerInput(Unit) { detectTapGestures(onTap = { onRename() }) },
-    )
-    folder.children.filter { it.tile.id in geometry.childRects }.forEach { child ->
-        val rect = geometry.childRects.getValue(child.tile.id)
-        key(child.tile.id) {
-            val w = with(density) { rect.width.toDp() }
-            val h = with(density) { rect.height.toDp() }
-            Box(Modifier.offset { rect.topLeft.round() }) {
-                val icon = rememberTileIcon(child.app, env.iconLoader)
-                TileFrame(w, h, metro.accent, backdrop, TileTransform(), true, { bounds -> actions.launch(child.app, bounds) }) {
-                    AppTileFront(icon, child.tile.size, w, h)
-                    if (child.tile.size != TileSize.SMALL) TileLabel(child.app.label, labelSize)
+            .fillMaxSize()
+            .background(metro.background.copy(alpha = SCRIM_ALPHA))
+            .pointerInput(Unit) { detectTapGestures(onTap = { controller.openFolderId = null }) },
+    ) {
+        Column(
+            Modifier
+                // Sous la tuile du dossier, sinon au-dessus, sinon calé dans l'écran.
+                .layout { measurable, constraints ->
+                    val bottom = constraints.maxHeight - bottomInset
+                    val band = measurable.measure(constraints.copy(minHeight = 0, maxHeight = (bottom - topInset).coerceAtLeast(0)))
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        val tile = anchor()
+                        val below = tile.endInclusive.roundToInt()
+                        val above = tile.start.roundToInt() - band.height
+                        val lowest = (bottom - band.height).coerceAtLeast(topInset)
+                        band.place(0, if (below > lowest && above >= topInset) above else below.coerceIn(topInset, lowest))
+                    }
                 }
-                DropdownMenu(expanded = controller.childMenuId == child.tile.id, onDismissRequest = { controller.childMenuId = null }) {
-                    DropdownMenuItem(text = { Text("remove from folder") }, onClick = {
-                        controller.childMenuId = null
-                        actions.removeFromFolder(child.tile.id)
-                    })
-                    DropdownMenuItem(text = { Text("unpin") }, onClick = {
-                        controller.childMenuId = null
-                        actions.unpin(child.tile.id)
-                    })
+                .fillMaxWidth()
+                .background(metro.chrome)
+                // Un appui entre les tuiles ne doit pas fermer le dossier.
+                .pointerInput(Unit) { detectTapGestures { } }
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = ScreenMargin, vertical = PanelPadding),
+        ) {
+            Text(
+                folder.tile.title ?: "folder",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Light,
+                modifier = Modifier.height(PanelTitle).pointerInput(Unit) { detectTapGestures(onTap = { onRename() }) },
+            )
+            Box(Modifier.fillMaxWidth().height(with(density) { geometry.height.toDp() })) {
+                folder.children.forEach { child ->
+                    val rect = geometry.rects.getValue(child.tile.id)
+                    key(child.tile.id) {
+                        val w = with(density) { rect.width.toDp() }
+                        val h = with(density) { rect.height.toDp() }
+                        Box(
+                            Modifier
+                                .offset { rect.topLeft.round() }
+                                .pointerInput(Unit) {
+                                    detectDragGesturesAfterLongPress(onDragStart = { controller.openChildMenu(child.tile.id) }) { change, _ -> change.consume() }
+                                },
+                        ) {
+                            val icon = rememberTileIcon(child.app, env.iconLoader)
+                            TileFrame(w, h, metro.accent, backdrop, TileTransform(), true, { bounds -> actions.launch(child.app, bounds) }) {
+                                AppTileFront(icon, child.tile.size, w, h)
+                                if (child.tile.size != TileSize.SMALL) TileLabel(child.app.label, LabelSize)
+                            }
+                            DropdownMenu(expanded = controller.childMenuId == child.tile.id, onDismissRequest = { controller.childMenuId = null }) {
+                                DropdownMenuItem(text = { Text("remove from folder") }, onClick = {
+                                    controller.childMenuId = null
+                                    actions.removeFromFolder(child.tile.id)
+                                })
+                                DropdownMenuItem(text = { Text("unpin") }, onClick = {
+                                    controller.childMenuId = null
+                                    actions.unpin(child.tile.id)
+                                })
+                            }
+                        }
+                    }
                 }
             }
         }

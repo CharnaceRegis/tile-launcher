@@ -149,6 +149,31 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun resize(tileId: Long, size: TileSize) = updateTiles { tiles, hidden -> LayoutOps.resize(tiles, tileId, size, hidden) }
     fun place(tileId: Long, col: Int, row: Int) =
         updateTiles { tiles, hidden -> TilePlacement.place(tiles, tileId, col, row, hidden) }
+
+    /** Disposition avant et après le dernier rangement, tant qu'on peut encore l'annuler. */
+    private val tidied = MutableStateFlow<Pair<List<Tile>, List<Tile>>?>(null)
+
+    /** Faux dès que la disposition a changé depuis : annuler effacerait ce changement. */
+    val canUndoTidy: StateFlow<Boolean> = combine(tidied, tiles) { t, now -> t != null && t.second == now }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun tidy() {
+        val before = tiles.value ?: return
+        updateTiles { tiles, hidden -> TilePlacement.tidy(tiles, hidden) }
+        val after = tiles.value ?: return
+        if (after != before) tidied.value = before to after
+    }
+
+    fun undoTidy() {
+        val (before, after) = tidied.value ?: return
+        tidied.value = null
+        layout.update { if (it == after) before else it }
+    }
+
+    fun forgetTidy() {
+        tidied.value = null
+    }
+
     fun dropOnto(draggedId: Long, targetId: Long) = updateTiles { tiles, _ -> LayoutOps.dropOnto(tiles, draggedId, targetId) }
     fun removeFromFolder(childId: Long) = updateTiles { tiles, _ -> LayoutOps.removeFromFolder(tiles, childId) }
     fun rename(tileId: Long, title: String) = updateTiles { tiles, _ -> LayoutOps.rename(tiles, tileId, title) }

@@ -16,11 +16,11 @@ An Android home screen inspired by the Windows Phone 8.1 Start screen. See [docs
 - The selected tile lifts and the others recede.
 - Corner buttons: unpin, resize, and a "…" menu (app shortcuts, rename folder).
 - Drag a tile anywhere, with auto-scroll at the screen edges. Tiles in the way move down.
-- Rest a dragged app on another app or folder for about half a second, then drop, to group them.
+- Rest a dragged app on another app or folder for 3 seconds (a ring fills up), then drop, to group them. Drop earlier and the tile underneath moves down instead.
 - Back or tapping empty space leaves edit mode.
 
 **Folders**
-- The folder tile shows miniatures of its contents. Tap it to expand inline.
+- The folder tile shows miniatures of its contents. Tap it to open it over the Start screen; the other tiles stay put.
 - Long-press a tile inside an open folder to remove it from the folder or unpin it.
 - Tap the folder title to rename it.
 
@@ -30,7 +30,7 @@ An Android home screen inspired by the Windows Phone 8.1 Start screen. See [docs
 
 **Elsewhere**
 - App list: swipe left or tap →. Search (Enter opens the top result), letter groups, a–z jump grid. Long-press an app to pin it, open app info or uninstall.
-- Long-press empty space on Start to add an Android widget (shown inside a tile), or open settings.
+- Long-press empty space on Start to add an Android widget (shown inside a tile), tidy the tiles (removes the gaps, can be undone), or open settings.
 - Settings pivot with pages for theme, start, tiles and backup:
   - Icon style: glyph or full color.
   - ADW/Nova-format icon packs.
