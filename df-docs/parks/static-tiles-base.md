@@ -1,18 +1,24 @@
 ---
 status: open
-phase: 3/4
+phase: 4/4
 parked: 2026-12-20
 ---
 
 ## Progression
-Phases 1 (f42446a, c428e44) et 2 (5f5224d) commitées. Phase 3 terminée : 30 tests
-unitaires verts, gestes vérifiés sur l'émulateur, relecture indépendante sans
-défaut bloquant.
+Phases 1 (f42446a, c428e44), 2 (5f5224d) et 3 (74c59f0) commitées. Phase 4
+terminée : sélecteur vérifié sur l'émulateur (centre, bord droit, bas), relecture
+indépendante sans défaut bloquant, 31 tests verts.
 
 ## Divergences vs plan
 - Dossier ouvert : calque au-dessus de l'accueil, au lieu d'un panneau qui pousse
   les tuiles (demande de l'utilisateur après essai). Écrit après la relecture
   indépendante, à couvrir par `/df-review`.
+- Tailles libres (demande de l'utilisateur après la relecture indépendante de la
+  phase 4) : app, dossier et raccourci prennent 1 à 4 cases de large sur 1 ou 2 de
+  haut (`TileSize` étendu, anciens noms gardés). Le sélecteur les dessine en points,
+  une ligne par hauteur, cible de 48 dp minimum. Une tuile d'une case de large n'a
+  pas de nom (`TileSize.compact`). Hors relecture indépendante : à couvrir par
+  `/df-review`.
 
 ## Découvertes
 - Démarrage à froid sur l'émulateur, médiane de 7 : 1 050 ms avant (mesures de
@@ -33,15 +39,17 @@ défaut bloquant.
   arriver un peu au-dessus du bas de la grille.
 - Laissé tel quel : si l'application survolée est désinstallée pendant le
   maintien, le téléphone vibre pour rien ; le lâcher ne change rien.
+- Théorique, aucun chemin trouvé : `sizeMenuOpen` (comme `moreMenuOpen`) n'est
+  pas remis à faux si la sélection disparaît menu ouvert ; il se rouvrirait à la
+  prochaine édition.
 
 ## Prochaine action
-Phase 4 : le bouton taille ouvre une barre avec toutes les tailles du type de
-tuile, à l'échelle, la taille actuelle marquée (`StartChrome.kt`,
-`StartScreen.kt`).
+`/df-review` sur toute la branche, calque du dossier compris.
 
 ## Fichiers touchés
 - `data/` : `Models.kt`, `TilePlacement.kt` (ex `ui/start/TilePacking.kt`),
   `LayoutOps.kt`, `LayoutStore.kt`, `DefaultLayout.kt`, `Settings.kt`
+- `ui/tile/TileView.kt`
 - `LauncherViewModel.kt`, `MainActivity.kt`, `ui/start/StartController.kt`,
   `ui/start/StartScreen.kt`, `ui/start/StartChrome.kt`,
   `ui/settings/SettingsScreen.kt`, `README.md`

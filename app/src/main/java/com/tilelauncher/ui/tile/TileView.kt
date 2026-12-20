@@ -175,7 +175,7 @@ fun BoxScope.TileLabel(text: String, fontSize: TextUnit) {
 fun BoxScope.AppTileFront(icon: IconLoader.TileIcon?, size: TileSize, width: Dp, height: Dp) {
     val shortSide = min(width.value, height.value)
     val fraction = when {
-        size == TileSize.SMALL -> if (icon?.glyph == true) 0.72f else 0.6f
+        size.compact -> if (icon?.glyph == true) 0.72f else 0.6f
         icon?.glyph == true -> 0.5f
         else -> 0.4f
     }
@@ -185,15 +185,16 @@ fun BoxScope.AppTileFront(icon: IconLoader.TileIcon?, size: TileSize, width: Dp,
 /** Folder tile: miniature tiles of what's inside. */
 @Composable
 fun BoxScope.FolderTileContent(children: List<StartItem.App>, size: TileSize, iconLoader: IconLoader) {
-    val (columns, rows) = when (size) {
-        TileSize.SMALL -> 2 to 2
-        TileSize.MEDIUM -> 3 to 2
-        TileSize.WIDE -> 6 to 2
-        TileSize.LARGE -> 6 to 5
+    // Environ trois miniatures pour deux cases de large ; une tuile d'une case de large n'a pas de
+    // nom, ses miniatures descendent jusqu'en bas (2 par case).
+    val (columns, rows) = when {
+        size == TileSize.LARGE -> 6 to 5
+        size.compact -> 2 to 2 * size.h
+        else -> (size.w * 3 + 1) / 2 to size.h
     }
-    val gap = if (size == TileSize.SMALL) 2.dp else 4.dp
+    val gap = if (size.compact) 2.dp else 4.dp
     Column(
-        Modifier.align(Alignment.TopStart).fillMaxWidth().padding(if (size == TileSize.SMALL) 4.dp else 8.dp),
+        Modifier.align(Alignment.TopStart).fillMaxWidth().padding(if (size.compact) 4.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(gap),
     ) {
         for (r in 0 until rows) {

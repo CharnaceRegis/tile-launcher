@@ -19,10 +19,20 @@ data class AppEntry(
 
 /** Tile footprint in small-cell units. LARGE is only offered for widget tiles. */
 enum class TileSize(val w: Int, val h: Int) {
+    // Les noms sont écrits dans la disposition enregistrée : ne pas renommer les quatre premiers,
+    // ceux d'avant les tailles libres.
     SMALL(1, 1),
     MEDIUM(2, 2),
     WIDE(4, 2),
     LARGE(4, 4),
+    W2H1(2, 1),
+    W3H1(3, 1),
+    W4H1(4, 1),
+    W1H2(1, 2),
+    W3H2(3, 2);
+
+    /** Une case de large : pas de place pour le nom de l'appli. */
+    val compact: Boolean get() = w == 1
 }
 
 enum class TileKind {
@@ -32,10 +42,13 @@ enum class TileKind {
     /** A pinned app shortcut, e.g. a Chrome web app or "New Teams chat". */
     SHORTCUT;
 
-    /** Sizes the resize button cycles through, in WP order (medium → small → wide). */
+    /** Sizes the resize button offers: by height, then by width. */
     val sizes: List<TileSize>
         get() = when (this) {
-            APP, FOLDER, SHORTCUT -> listOf(TileSize.MEDIUM, TileSize.SMALL, TileSize.WIDE)
+            APP, FOLDER, SHORTCUT -> listOf(
+                TileSize.SMALL, TileSize.W2H1, TileSize.W3H1, TileSize.W4H1,
+                TileSize.W1H2, TileSize.MEDIUM, TileSize.W3H2, TileSize.WIDE,
+            )
             WIDGET -> listOf(TileSize.MEDIUM, TileSize.WIDE, TileSize.LARGE)
         }
 }

@@ -14,7 +14,7 @@ An Android home screen inspired by the Windows Phone 8.1 Start screen. See [docs
 
 **Edit mode** (long-press a tile)
 - The selected tile lifts and the others recede.
-- Corner buttons: unpin, resize, and a "…" menu (app shortcuts, rename folder).
+- Corner buttons: unpin, resize (every size drawn in dots, one per cell, tap one), and a "…" menu (app shortcuts, rename folder).
 - Drag a tile anywhere, with auto-scroll at the screen edges. Tiles in the way move down.
 - Rest a dragged app on another app or folder for 3 seconds (a ring fills up), then drop, to group them. Drop earlier and the tile underneath moves down instead.
 - Back or tapping empty space leaves edit mode.
@@ -65,5 +65,5 @@ To switch back to the stock launcher, go to Settings → Apps → Default apps �
 
 - App window close and Recents animations belong to the system (One UI Home / Pixel Launcher own gestures and Recents). Third-party launchers can't animate them.
 - Layout is stored as JSON in the app's files directory, covered by Android Auto Backup. Settings use SharedPreferences.
-- Widget tiles may use a 4×4 size. App tiles stay at small/medium/wide as on 8.1.
+- App, folder and shortcut tiles take any size from 1 to 4 cells wide and 1 or 2 high. Widget tiles keep medium, wide and 4×4.
 - Selawik is Microsoft's open-source font under the SIL OFL ([SELAWIK_LICENSE.txt](SELAWIK_LICENSE.txt)). No Segoe or other Microsoft assets are bundled.

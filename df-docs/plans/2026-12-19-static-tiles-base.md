@@ -143,15 +143,19 @@ en `GROUP_HOLD_MS = 3000`. Une vibration signale que le groupe est prêt.
 
 ### Phase 4 : choisir la taille directement
 
-**Fichiers** : `StartChrome.kt`, `StartScreen.kt`.
+**Fichiers** : `StartChrome.kt`, `StartScreen.kt`, `Models.kt`, `TileView.kt`,
+`LayoutStoreTest.kt`.
 
 **Quoi** : le bouton taille ouvre une barre avec toutes les tailles du type de
-tuile, dessinées à l'échelle, la taille actuelle marquée.
+tuile, dessinées en points (un par case), la taille actuelle marquée. Une app,
+un dossier ou un raccourci prend toute taille de 1 à 4 cases de large sur 1 ou
+2 de haut ; un widget garde moyen, large et 4×4.
 
 **Acceptance criteria** :
-- [ ] Toutes les tailles du type sont visibles ensemble, sans défilement → rendu
-- [ ] Un appui applique la taille et ferme la barre ; un appui ailleurs ferme sans rien changer → rendu
-- [ ] La barre reste entière à l'écran pour une tuile au bord droit ou en bas → rendu
+- [x] Toutes les tailles du type sont visibles ensemble, sans défilement → rendu
+- [x] Un appui applique la taille et ferme la barre ; un appui ailleurs ferme sans rien changer → rendu
+- [x] La barre reste entière à l'écran pour une tuile au bord droit ou en bas → rendu
+- [x] Les 8 tailles (1 à 4 de large, 1 ou 2 de haut) s'enregistrent et se relisent ; les anciens noms de taille se lisent toujours → unit : `LayoutStoreTest`
 
 **Done quand** : tests verts et captures sur une tuile au centre, au bord et en bas.
 

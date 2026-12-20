@@ -150,6 +150,7 @@ fun StartScreen(
     val gridCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
     var renameId by remember { mutableStateOf<Long?>(null) }
     var moreMenuOpen by remember { mutableStateOf(false) }
+    var sizeMenuOpen by remember { mutableStateOf(false) }
 
     BackHandler(enabled = controller.editingId != null || controller.openFolderId != null) { controller.exitEdit() }
 
@@ -326,9 +327,6 @@ fun StartScreen(
                     val half = with(density) { (EditButtonSize / 2).toPx() }
                     val maxX = widthPx - 2 * marginPx + marginPx - 2 * half
                     fun at(x: Float, y: Float) = IntOffset((x - half).coerceIn(-marginPx, maxX).toInt(), (y - half).toInt())
-                    val sizes = selected.tile.kind.sizes
-                    val nextSize = sizes[(sizes.indexOf(selected.tile.size) + 1).mod(sizes.size)]
-                    val grows = nextSize.w * nextSize.h > selected.tile.size.w * selected.tile.size.h
 
                     EditButton(
                         EditGlyph.UNPIN,
@@ -338,11 +336,19 @@ fun StartScreen(
                         },
                         Modifier.offset { at(selectedRect.right, selectedRect.top) }.zIndex(3f),
                     )
-                    EditButton(
-                        if (grows) EditGlyph.GROW else EditGlyph.SHRINK,
-                        onClick = { actions.resize(selected.tile.id, nextSize) },
-                        Modifier.offset { at(selectedRect.right, selectedRect.bottom) }.zIndex(3f),
-                    )
+                    Box(Modifier.offset { at(selectedRect.right, selectedRect.bottom) }.zIndex(3f)) {
+                        EditButton(EditGlyph.RESIZE, onClick = { sizeMenuOpen = true })
+                        SizePicker(
+                            expanded = sizeMenuOpen,
+                            current = selected.tile.size,
+                            sizes = selected.tile.kind.sizes,
+                            onPick = {
+                                sizeMenuOpen = false
+                                actions.resize(selected.tile.id, it)
+                            },
+                            onDismiss = { sizeMenuOpen = false },
+                        )
+                    }
                     // Une appli sans raccourci n'a rien à mettre dans ce menu : pas de bouton.
                     val hasMore by produceState(false, selected) {
                         value = selected is StartItem.Folder || (selected is StartItem.App && env.shortcutMenu.load(selected.app).isNotEmpty())
@@ -450,13 +456,13 @@ private fun StartTile(
             val icon = rememberTileIcon(item.app, env.iconLoader)
             TileFrame(widthDp, heightDp, accent, backdrop, transform, !editing, onTap) {
                 AppTileFront(icon, size, widthDp, heightDp)
-                if (size != TileSize.SMALL) TileLabel(item.app.label, labelSize)
+                if (!size.compact) TileLabel(item.app.label, labelSize)
             }
         }
         is StartItem.Folder -> {
             TileFrame(widthDp, heightDp, accent, backdrop, transform, !editing, onTap) {
                 FolderTileContent(item.children, size, env.iconLoader)
-                if (size != TileSize.SMALL) TileLabel(item.tile.title ?: "folder", labelSize)
+                if (!size.compact) TileLabel(item.tile.title ?: "folder", labelSize)
             }
         }
         is StartItem.Shortcut -> {
@@ -465,8 +471,8 @@ private fun StartTile(
             }
             TileFrame(widthDp, heightDp, accent, backdrop, transform, !editing, onTap) {
                 val shortSide = minOf(widthDp.value, heightDp.value)
-                icon?.let { Image(it, null, Modifier.align(Alignment.Center).size((shortSide * if (size == TileSize.SMALL) 0.6f else 0.42f).dp)) }
-                if (size != TileSize.SMALL) TileLabel(item.label, labelSize)
+                icon?.let { Image(it, null, Modifier.align(Alignment.Center).size((shortSide * if (size.compact) 0.6f else 0.42f).dp)) }
+                if (!size.compact) TileLabel(item.label, labelSize)
             }
         }
         is StartItem.Widget -> {
@@ -551,7 +557,7 @@ private fun FolderOverlay(
                             val icon = rememberTileIcon(child.app, env.iconLoader)
                             TileFrame(w, h, metro.accent, backdrop, TileTransform(), true, { bounds -> actions.launch(child.app, bounds) }) {
                                 AppTileFront(icon, child.tile.size, w, h)
-                                if (child.tile.size != TileSize.SMALL) TileLabel(child.app.label, LabelSize)
+                                if (!child.tile.size.compact) TileLabel(child.app.label, LabelSize)
                             }
                             DropdownMenu(expanded = controller.childMenuId == child.tile.id, onDismissRequest = { controller.childMenuId = null }) {
                                 DropdownMenuItem(text = { Text("remove from folder") }, onClick = {

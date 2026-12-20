@@ -8,11 +8,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,14 +35,17 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tilelauncher.data.TileSize
 import com.tilelauncher.ui.theme.LocalMetro
 
 val EditButtonSize = 34.dp
 val GroupRingSize = 72.dp
 
-enum class EditGlyph { UNPIN, GROW, SHRINK, MORE }
+enum class EditGlyph { UNPIN, RESIZE, MORE }
 
 /** The round buttons WP shows on a tile's corners in edit mode. */
 @Composable
@@ -58,8 +64,7 @@ fun EditButton(glyph: EditGlyph, onClick: () -> Unit, modifier: Modifier = Modif
             val stroke = 2.dp.toPx()
             when (glyph) {
                 EditGlyph.UNPIN -> drawUnpin(ink, stroke)
-                EditGlyph.GROW -> drawDiagonalArrow(ink, stroke, outward = true)
-                EditGlyph.SHRINK -> drawDiagonalArrow(ink, stroke, outward = false)
+                EditGlyph.RESIZE -> drawDiagonalArrow(ink, stroke)
                 EditGlyph.MORE -> {
                     val r = stroke * 0.9f
                     listOf(0.15f, 0.5f, 0.85f).forEach { drawCircle(ink, r, Offset(size.width * it, size.height / 2)) }
@@ -79,15 +84,53 @@ private fun DrawScope.drawUnpin(ink: Color, stroke: Float) {
     drawLine(ink, Offset(0f, h), Offset(w, 0f), stroke, StrokeCap.Round)
 }
 
-private fun DrawScope.drawDiagonalArrow(ink: Color, stroke: Float, outward: Boolean) {
-    val a = Offset(size.width * 0.1f, size.height * 0.1f)
-    val b = Offset(size.width * 0.9f, size.height * 0.9f)
-    val (from, to) = if (outward) a to b else b to a
+private fun DrawScope.drawDiagonalArrow(ink: Color, stroke: Float) {
+    val from = Offset(size.width * 0.1f, size.height * 0.1f)
+    val to = Offset(size.width * 0.9f, size.height * 0.9f)
     drawLine(ink, from, to, stroke, StrokeCap.Round)
     val head = size.width * 0.4f
-    val dir = if (outward) -1f else 1f
-    drawLine(ink, to, Offset(to.x + dir * head, to.y), stroke, StrokeCap.Round)
-    drawLine(ink, to, Offset(to.x, to.y + dir * head), stroke, StrokeCap.Round)
+    drawLine(ink, to, Offset(to.x - head, to.y), stroke, StrokeCap.Round)
+    drawLine(ink, to, Offset(to.x, to.y - head), stroke, StrokeCap.Round)
+}
+
+/**
+ * Toutes les tailles du type de tuile d'un coup, chacune dessinée en points (un point par case),
+ * l'actuelle en couleur d'accent : une ligne par hauteur, colonnes alignées sur la largeur.
+ * Le menu déroulant se replace seul pour rester entier à l'écran et se ferme sur un appui ailleurs.
+ */
+@Composable
+fun SizePicker(expanded: Boolean, current: TileSize, sizes: List<TileSize>, onPick: (TileSize) -> Unit, onDismiss: () -> Unit) {
+    val metro = LocalMetro.current
+    val pitch = 10.dp
+    val dot = 6.dp
+    // Même largeur pour chaque choix : les dessins de même largeur tombent l'un sous l'autre.
+    val slot = maxOf(48.dp, pitch * sizes.maxOf { it.w } + 16.dp)
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RectangleShape, containerColor = metro.chrome) {
+        sizes.groupBy { it.h }.values.forEach { row ->
+            Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                row.forEach { size ->
+                    val ink = if (size == current) metro.accent else metro.foreground
+                    Box(
+                        Modifier
+                            .clickable { onPick(size) }
+                            .semantics { contentDescription = "${size.w} by ${size.h}" }
+                            .width(slot)
+                            .heightIn(min = 48.dp)
+                            .padding(8.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Canvas(Modifier.size(pitch * size.w, pitch * size.h)) {
+                            val step = pitch.toPx()
+                            val r = dot.toPx() / 2
+                            for (x in 0 until size.w) for (y in 0 until size.h) {
+                                drawCircle(ink, r, Offset(step * x + step / 2, step * y + step / 2))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** The circled right-arrow under the tiles that opens the app list. */
