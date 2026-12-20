@@ -54,7 +54,7 @@ To switch back to the stock launcher, go to Settings → Apps → Default apps �
 | Area | Files |
 |---|---|
 | Layout data and edits | `data/Models.kt`, `data/LayoutOps.kt` (unit-tested), `data/LayoutStore.kt` |
-| Grid packing | `ui/start/TilePacking.kt` (unit-tested) |
+| Grid placement | `data/TilePlacement.kt` (unit-tested) |
 | Start screen, edit mode, drag, folders | `ui/start/StartScreen.kt`, `StartController.kt`, `StartChrome.kt` |
 | Tile rendering, backdrop | `ui/tile/TileView.kt` |
 | Icons and icon packs | `data/IconLoader.kt`, `data/IconPack.kt` |

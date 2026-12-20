@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -81,6 +82,7 @@ import kotlinx.coroutines.withContext
 import com.tilelauncher.ui.theme.LocalMetro
 import com.tilelauncher.ui.tile.AppTileFront
 import com.tilelauncher.ui.tile.Backdrop
+import com.tilelauncher.ui.tile.FlatTileFace
 import com.tilelauncher.ui.tile.FolderTileContent
 import com.tilelauncher.ui.tile.TileFrame
 import com.tilelauncher.ui.tile.TileLabel
@@ -142,11 +144,11 @@ fun StartScreen(
     lifecycleEvents: SharedFlow<Lifecycle.Event>,
     canUndoTidy: Boolean,
     actions: StartActions,
+    controller: StartController,
 ) {
     val metro = LocalMetro.current
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
-    val controller = remember { StartController() }
     val gridCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
     var renameId by remember { mutableStateOf<Long?>(null) }
     var moreMenuOpen by remember { mutableStateOf(false) }
@@ -184,6 +186,8 @@ fun StartScreen(
         val gapPx = with(density) { TileGap.toPx() }
         val cellPx = (widthPx - 2 * marginPx - (GRID_COLUMNS - 1) * gapPx) / GRID_COLUMNS
         val openFolder = items.firstOrNull { it.tile.id == controller.openFolderId } as? StartItem.Folder
+        // Un dossier ouvert qui se dissout se referme : sinon Retour serait avalé, et l'id resservirait au prochain groupe.
+        LaunchedEffect(openFolder == null) { if (openFolder == null) controller.openFolderId = null }
         val geometry = remember(tiles, cellPx) { computeGeometry(tiles, cellPx, gapPx) }
         controller.bind(geometry, items, actions, haptics)
 
@@ -455,14 +459,14 @@ private fun StartTile(
         is StartItem.App -> {
             val icon = rememberTileIcon(item.app, env.iconLoader)
             TileFrame(widthDp, heightDp, accent, backdrop, transform, !editing, onTap) {
-                AppTileFront(icon, size, widthDp, heightDp)
-                if (!size.compact) TileLabel(item.app.label, labelSize)
+                AppFace(icon, item.app.label, size, widthDp, heightDp, labelSize)
             }
         }
         is StartItem.Folder -> {
             TileFrame(widthDp, heightDp, accent, backdrop, transform, !editing, onTap) {
                 FolderTileContent(item.children, size, env.iconLoader)
-                if (!size.compact) TileLabel(item.tile.title ?: "folder", labelSize)
+                // Plat : les miniatures prennent la hauteur, le nom n'a plus de place.
+                if (!size.compact && !size.flat) TileLabel(item.tile.title ?: "folder", labelSize)
             }
         }
         is StartItem.Shortcut -> {
@@ -470,9 +474,13 @@ private fun StartTile(
                 value = withContext(Dispatchers.IO) { env.shortcutIcon(item.ref) }
             }
             TileFrame(widthDp, heightDp, accent, backdrop, transform, !editing, onTap) {
-                val shortSide = minOf(widthDp.value, heightDp.value)
-                icon?.let { Image(it, null, Modifier.align(Alignment.Center).size((shortSide * if (size.compact) 0.6f else 0.42f).dp)) }
-                if (!size.compact) TileLabel(item.label, labelSize)
+                if (size.flat) {
+                    FlatTileFace(icon, 0.5f, item.label, heightDp, labelSize)
+                } else {
+                    val shortSide = minOf(widthDp.value, heightDp.value)
+                    icon?.let { Image(it, null, Modifier.align(Alignment.Center).size((shortSide * if (size.compact) 0.6f else 0.42f).dp)) }
+                    if (!size.compact) TileLabel(item.label, labelSize)
+                }
             }
         }
         is StartItem.Widget -> {
@@ -481,6 +489,17 @@ private fun StartTile(
             }
         }
     }
+}
+
+/** Face d'une tuile d'application : nom sous l'icône, à côté sur une tuile plate, absent sur une case de large. */
+@Composable
+private fun BoxScope.AppFace(icon: IconLoader.TileIcon?, label: String, size: TileSize, width: Dp, height: Dp, labelSize: TextUnit) {
+    if (size.flat) {
+        FlatTileFace(icon?.bitmap, if (icon?.glyph == true) 0.6f else 0.5f, label, height, labelSize)
+        return
+    }
+    AppTileFront(icon, size, width, height)
+    if (!size.compact) TileLabel(label, labelSize)
 }
 
 /**
@@ -556,8 +575,7 @@ private fun FolderOverlay(
                         ) {
                             val icon = rememberTileIcon(child.app, env.iconLoader)
                             TileFrame(w, h, metro.accent, backdrop, TileTransform(), true, { bounds -> actions.launch(child.app, bounds) }) {
-                                AppTileFront(icon, child.tile.size, w, h)
-                                if (!child.tile.size.compact) TileLabel(child.app.label, LabelSize)
+                                AppFace(icon, child.app.label, child.tile.size, w, h, LabelSize)
                             }
                             DropdownMenu(expanded = controller.childMenuId == child.tile.id, onDismissRequest = { controller.childMenuId = null }) {
                                 DropdownMenuItem(text = { Text("remove from folder") }, onClick = {

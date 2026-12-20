@@ -47,6 +47,7 @@ import com.tilelauncher.ui.applist.AppListScreen
 import com.tilelauncher.ui.settings.SettingsScreen
 import com.tilelauncher.ui.settings.WelcomeScreen
 import com.tilelauncher.ui.start.StartActions
+import com.tilelauncher.ui.start.StartController
 import com.tilelauncher.ui.start.StartScreen
 import com.tilelauncher.ui.start.TileEnv
 import com.tilelauncher.ui.theme.MetroTheme
@@ -72,6 +73,8 @@ class MainActivity : ComponentActivity() {
     private val lifecycleEvents = MutableSharedFlow<Lifecycle.Event>(extraBufferCapacity = 8)
     private val resumed = MutableStateFlow(false)
     private val resumeCount = MutableStateFlow(0)
+    // Android met l'activité en pause avant onNewIntent, même au premier plan : seul un ON_STOP dit qu'on revient d'une appli.
+    private var stoppedSinceResume = false
 
     /** Widget being added while the bind/configure screens are up. */
     private var pendingWidget: Pair<Int, AppWidgetProviderInfo>? = null
@@ -88,9 +91,11 @@ class MainActivity : ComponentActivity() {
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
                     resumed.value = true
+                    stoppedSinceResume = false
                     resumeCount.value++
                 }
                 Lifecycle.Event.ON_PAUSE -> resumed.value = false
+                Lifecycle.Event.ON_STOP -> stoppedSinceResume = true
                 else -> Unit
             }
         })
@@ -112,8 +117,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
-            // onNewIntent runs before onResume, so this is false when coming back from an app.
-            homePresses.tryEmit(resumed.value)
+            homePresses.tryEmit(!stoppedSinceResume)
         }
     }
 
@@ -200,6 +204,8 @@ private fun LauncherRoot(
         val resumes by resumeCount.collectAsState()
 
         val pager = rememberPagerState { 2 }
+        // Ici et non dans StartScreen : Home et le pager doivent savoir si un dossier est ouvert.
+        val startController = remember { StartController() }
         val startScroll = rememberScrollState()
         val appListState = rememberLazyListState()
         val scope = rememberCoroutineScope()
@@ -234,6 +240,7 @@ private fun LauncherRoot(
                         settingsOpen = false
                         widgetChoices = null
                     }
+                    startController.openFolderId != null || startController.editingId != null -> startController.exitEdit()
                     pager.currentPage != PAGE_START -> pager.animateScrollToPage(PAGE_START)
                     else -> startScroll.animateScrollTo(0)
                 }
@@ -297,7 +304,12 @@ private fun LauncherRoot(
         }
 
         Box(Modifier.fillMaxSize().background(colors.background)) {
-            HorizontalPager(state = pager, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize()) { page ->
+            HorizontalPager(
+                state = pager,
+                beyondViewportPageCount = 1,
+                // Dossier ouvert : pas de balayage vers la liste, où Retour fermerait un dossier invisible.
+                userScrollEnabled = startController.openFolderId == null,
+                modifier = Modifier.fillMaxSize()) { page ->
                 // Keyboard-mode focus must not land on the off-screen page, or the pager scrolls to it.
                 Box(
                     Modifier
@@ -315,6 +327,7 @@ private fun LauncherRoot(
                             lifecycleEvents = lifecycleEvents,
                             canUndoTidy = canUndoTidy,
                             actions = actions,
+                            controller = startController,
                         )
                         PAGE_APPS -> AppListScreen(
                             apps = apps,

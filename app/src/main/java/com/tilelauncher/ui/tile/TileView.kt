@@ -170,6 +170,19 @@ fun BoxScope.TileLabel(text: String, fontSize: TextUnit) {
     )
 }
 
+/** Tuile plate ([TileSize.flat]) : icône à gauche, nom à côté, centrés en hauteur. */
+@Composable
+fun BoxScope.FlatTileFace(icon: ImageBitmap?, iconFraction: Float, label: String, height: Dp, fontSize: TextUnit) {
+    Row(
+        Modifier.align(Alignment.CenterStart).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        icon?.let { Image(it, null, Modifier.size(height * iconFraction)) }
+        Text(text = label, color = OnTile, fontSize = fontSize, fontWeight = SemiLight, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /** Icon front of an app tile. */
 @Composable
 fun BoxScope.AppTileFront(icon: IconLoader.TileIcon?, size: TileSize, width: Dp, height: Dp) {

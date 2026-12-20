@@ -33,6 +33,9 @@ enum class TileSize(val w: Int, val h: Int) {
 
     /** Une case de large : pas de place pour le nom de l'appli. */
     val compact: Boolean get() = w == 1
+
+    /** Une case de haut sur plusieurs de large : le nom n'a pas la place sous l'icône, il va à côté. */
+    val flat: Boolean get() = h == 1 && w > 1
 }
 
 enum class TileKind {
