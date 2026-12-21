@@ -18,8 +18,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.text.Collator
 
-/** Lists launchable apps across all user profiles and keeps the list fresh as packages change. */
-class AppRepository(private val context: Context, private val scope: CoroutineScope) {
+/**
+ * Lists launchable apps across all user profiles and keeps the list fresh as packages change.
+ * [onPackageChanged] hears every package that may have new resources (update, re-enable, SD card back).
+ */
+class AppRepository(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val onPackageChanged: (String) -> Unit,
+) {
 
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
     private val userManager = context.getSystemService(UserManager::class.java)
@@ -30,10 +37,16 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
 
     private val callback = object : LauncherApps.Callback() {
         override fun onPackageRemoved(packageName: String, user: UserHandle) = refresh()
-        override fun onPackageAdded(packageName: String, user: UserHandle) = refresh()
-        override fun onPackageChanged(packageName: String, user: UserHandle) = refresh()
-        override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = refresh()
+        override fun onPackageAdded(packageName: String, user: UserHandle) = changed(packageName)
+        override fun onPackageChanged(packageName: String, user: UserHandle) = changed(packageName)
+        override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
+            changed(*packageNames)
         override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = refresh()
+    }
+
+    private fun changed(vararg packageNames: String) {
+        packageNames.forEach(onPackageChanged)
+        refresh()
     }
 
     fun start() {

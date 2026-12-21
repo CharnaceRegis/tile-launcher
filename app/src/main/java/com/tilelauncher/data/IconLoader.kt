@@ -61,6 +61,12 @@ class IconLoader(private val context: Context) {
         _version.value++
     }
 
+    /** Drops [packageName]'s icons in every profile, so an updated app shows its new icon. */
+    fun forget(packageName: String) {
+        cache.snapshot().keys.filter { it.component.packageName == packageName }.forEach { cache.remove(it) }
+        _version.value++
+    }
+
     fun cached(app: AppEntry): TileIcon? = cache.get(app.key)
 
     suspend fun load(app: AppEntry): TileIcon = cache.get(app.key) ?: withContext(Dispatchers.IO) {

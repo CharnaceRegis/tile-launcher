@@ -57,12 +57,12 @@ import kotlin.math.max
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application
-    private val repository = AppRepository(application, viewModelScope)
     private val layout = application.launcherApp.layout
     private val settingsRepository = SettingsRepository(application)
     private val shortcuts = Shortcuts(application)
 
     val iconLoader = IconLoader(application)
+    private val repository = AppRepository(application, viewModelScope, iconLoader::forget)
     val widgetHost: AppWidgetHost = application.launcherApp.widgetHost
     val widgetManager: AppWidgetManager = AppWidgetManager.getInstance(application)
 

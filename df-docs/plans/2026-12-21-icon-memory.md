@@ -80,12 +80,12 @@ L'icône d'une appli mise à jour est redessinée sans redémarrer le launcher.
   le ViewModel le branche sur `iconLoader.forget`.
 
 **Acceptance criteria** :
-- [ ] Après `adb shell pm disable-user` puis `enable` d'une appli de la liste,
+- [x] Après `adb shell pm disable-user` puis `enable` d'une appli de la liste,
   son icône revient et le reste de l'écran est intact → rendu
-- [ ] Une appli mise à jour avec une nouvelle icône l'affiche sans redémarrer le
+- [x] Une appli mise à jour avec une nouvelle icône l'affiche sans redémarrer le
   launcher → manuel : pas de paire d'APK à deux icônes sur l'émulateur ; vérifié
   par lecture du chemin callback → `forget` → `version`
-- [ ] `./gradlew testDebugUnitTest assembleDebug` vert, 0 warning → unit
+- [x] `./gradlew testDebugUnitTest assembleDebug` vert, 0 warning → unit
 
 **Done quand** : critères cochés, commit.
 
