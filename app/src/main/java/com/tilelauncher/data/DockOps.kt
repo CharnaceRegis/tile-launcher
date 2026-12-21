@@ -13,10 +13,13 @@ object DockOps {
 
     fun <T> empty(): List<T?> = List(SLOTS) { null }
 
-    /** Première case libre ; déjà présent, le dock ne change pas. Dock plein : null. */
-    fun <T> pin(dock: List<T?>, item: T): List<T?>? {
+    /**
+     * Première case libre selon [isFree] ; déjà présent, le dock ne change pas. Dock plein : null.
+     * [isFree] permet de reprendre une case affichée vide (appli désinstallée) sans effacer les autres.
+     */
+    fun <T> pin(dock: List<T?>, item: T, isFree: (Int) -> Boolean = { dock[it] == null }): List<T?>? {
         if (item in dock) return dock
-        val free = dock.indexOf(null).takeIf { it >= 0 } ?: return null
+        val free = dock.indices.firstOrNull(isFree) ?: return null
         return dock.toMutableList().also { it[free] = item }
     }
 

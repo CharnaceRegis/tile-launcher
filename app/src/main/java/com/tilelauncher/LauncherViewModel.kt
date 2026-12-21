@@ -229,8 +229,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun pinToDock(app: AppEntry) {
         // Une case affichée vide (appli désinstallée) doit pouvoir resservir : sinon « dock plein » sur un dock à trous.
-        val shown = dockApps.value.map { it?.key }
-        val next = DockOps.pin(shown, app.key) ?: return toast(this.app.getString(R.string.toast_dock_full))
+        // La case est choisie sur le dock affiché, mais écrite dans le dock enregistré : les autres applis désinstallées gardent la leur.
+        val shown = dockApps.value
+        val next = DockOps.pin(_dock.value, app.key) { shown[it] == null }
+            ?: return toast(this.app.getString(R.string.toast_dock_full))
         setDock(next)
     }
 

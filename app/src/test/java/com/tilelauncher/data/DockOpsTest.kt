@@ -27,6 +27,14 @@ class DockOpsTest {
     }
 
     @Test
+    fun pinReusesHiddenSlotAndKeepsOtherHiddenApps() {
+        // x et y sont désactivées : affichées vides. Seule la première case libre affichée est reprise.
+        val stored = dock("a", "x", "y")
+        val shown = dock("a", null, null)
+        assertEquals(dock("a", "c", "y"), DockOps.pin(stored, "c") { shown[it] == null })
+    }
+
+    @Test
     fun unpinLeavesOthersInPlace() {
         assertEquals(dock("a", null, "c"), DockOps.unpin(dock("a", "b", "c"), "b"))
     }
