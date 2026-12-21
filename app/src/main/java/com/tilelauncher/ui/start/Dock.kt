@@ -49,9 +49,6 @@ import kotlin.math.roundToInt
 /** 6 cases d'applis et la flèche : 7 cases égales. */
 const val DOCK_CELLS = DockOps.SLOTS + 1
 
-/** Clé du tourniquet pour une case du dock, distincte des ids de tuiles. */
-private data class DockSlot(val index: Int)
-
 /**
  * Le dock : [apps] a [DockOps.SLOTS] cases, `null` = case vide, invisible mais gardée.
  * Appui long : menu « retirer » ; appui long puis glissé : échange avec la case d'arrivée.
@@ -83,15 +80,15 @@ fun Dock(
         apps.forEachIndexed { i, app ->
             if (i > 0) Spacer(Modifier.size(gap))
             key(i) {
+                val turn = if (turnstile.isIdle) TileTransform() else turnstile.transform(DockSlot(i))
                 Box(
                     Modifier
                         .size(cell)
-                        .zIndex(if (dragFrom == i) 1f else 0f)
+                        .zIndex(if (dragFrom == i || turn.liftFraction > 0f) 1f else 0f)
                         .offset { if (dragFrom == i) dragOffset.round() else IntOffset.Zero },
                 ) {
                     if (app != null) {
                         val icon = rememberTileIcon(app, env.iconLoader)
-                        val turn = if (turnstile.isIdle) TileTransform() else turnstile.transform(DockSlot(i))
                         TileFrame(
                             cell, cell, accent, backdrop, turn, dragFrom == null,
                             onTap = { bounds -> launchAnimated(DockSlot(i)) { onLaunch(app, bounds) } },

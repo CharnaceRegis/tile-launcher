@@ -59,12 +59,16 @@ import kotlin.math.min
 
 private const val MAX_TILT_DEGREES = 10f
 
-/** Transformation par tuile : mode édition, et tourniquet au lancement (rotationY autour de [pivotFractionX]). */
+/**
+ * Transformation par tuile : mode édition, tourniquet au lancement (rotationY autour de [pivotFractionX])
+ * et saut des tuiles du dock ([liftFraction] : montée, en hauteurs de tuile).
+ */
 data class TileTransform(
     val rotationY: Float = 0f,
     val alpha: Float = 1f,
     val scale: Float = 1f,
     val pivotFractionX: Float = 0.5f,
+    val liftFraction: Float = 0f,
 )
 
 /** Start background showing through tiles. [shift] is read at draw time so scrolling redraws without recomposing. */
@@ -111,6 +115,7 @@ fun TileFrame(
                 rotationY = tiltY + transform.rotationY
                 scaleX = pressScale * transform.scale
                 scaleY = pressScale * transform.scale
+                translationY = -transform.liftFraction * size.height
                 alpha = transform.alpha
                 transformOrigin = TransformOrigin(transform.pivotFractionX, 0.5f)
                 cameraDistance = 12 * density
