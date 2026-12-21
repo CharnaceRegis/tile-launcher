@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Rect
+import android.os.Bundle
 import android.content.ComponentName
 import android.net.Uri
 import android.os.Build
@@ -144,7 +145,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     // --- Apps ---
 
-    fun launch(app: AppEntry, sourceBounds: Rect?) = repository.launch(app, sourceBounds)
+    fun launch(app: AppEntry, sourceBounds: Rect?, options: Bundle?) = repository.launch(app, sourceBounds, options)
     fun openAppInfo(app: AppEntry) = repository.openAppInfo(app)
     fun uninstall(app: AppEntry) = repository.uninstall(app)
 
@@ -214,7 +215,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     suspend fun shortcutsFor(app: AppEntry): List<AppShortcut> = withContext(Dispatchers.IO) { shortcuts.forApp(app) }
 
-    fun launchShortcut(ref: ShortcutRef, bounds: Rect?) = shortcuts.start(ref, bounds)
+    fun launchShortcut(ref: ShortcutRef, bounds: Rect?, options: Bundle?) = shortcuts.start(ref, bounds, options)
 
     /** Pins one of an app's own shortcuts as a tile (from the long-press menu). */
     fun pinShortcut(shortcut: AppShortcut) {

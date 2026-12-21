@@ -143,6 +143,10 @@ fun StartScreen(
     env: TileEnv,
     lifecycleEvents: SharedFlow<Lifecycle.Event>,
     canUndoTidy: Boolean,
+    /** Partagé avec la liste d'applis ; l'activité le rejoue au retour. */
+    turnstile: Turnstile,
+    /** Joue la sortie en tourniquet (sauf animations coupées) et lance [launch] en cours de route. */
+    launchAnimated: (origin: Any, launch: () -> Unit) -> Unit,
     actions: StartActions,
     controller: StartController,
 ) {
@@ -172,9 +176,9 @@ fun StartScreen(
             return
         }
         when (item) {
-            is StartItem.App -> actions.launch(item.app, bounds)
+            is StartItem.App -> launchAnimated(item.tile.id) { actions.launch(item.app, bounds) }
             is StartItem.Folder -> controller.openFolderId = item.tile.id
-            is StartItem.Shortcut -> actions.launchShortcut(item.ref, bounds)
+            is StartItem.Shortcut -> launchAnimated(item.tile.id) { actions.launchShortcut(item.ref, bounds) }
             is StartItem.Widget -> Unit
         }
     }
@@ -258,6 +262,8 @@ fun StartScreen(
                         )
                     },
             ) {
+                // Lu seulement pendant le tourniquet : hors animation, rien ne dépend de la position.
+                val gridTop = if (turnstile.isIdle) 0f else gridCoords[0]?.takeIf { it.isAttached }?.localToWindow(Offset.Zero)?.y ?: 0f
                 items.filter { it.tile.id in geometry.rects }.forEach { item ->
                     key(item.tile.id) {
                         val rect = geometry.rects.getValue(item.tile.id)
@@ -284,6 +290,12 @@ fun StartScreen(
                             label = "editScale",
                         )
                         val editAlpha by animateFloatAsState(if (editing && !selected && !folderTarget) 0.6f else 1f, label = "editAlpha")
+                        val turn = if (turnstile.isIdle) TileTransform() else turnstile.transform(
+                            key = item.tile.id,
+                            screenRow = ((gridTop + rect.top) / geometry.step).toInt(),
+                            rightHalf = rect.center.x > widthPx / 2,
+                            pivotFractionX = -(rect.left + marginPx) / rect.width,
+                        )
                         Box(
                             Modifier
                                 .offset { position.value }
@@ -293,7 +305,7 @@ fun StartScreen(
                                 item = item,
                                 widthDp = with(density) { rect.width.toDp() },
                                 heightDp = with(density) { rect.height.toDp() },
-                                transform = TileTransform(alpha = editAlpha, scale = editScale),
+                                transform = turn.copy(alpha = turn.alpha * editAlpha, scale = turn.scale * editScale),
                                 env = env,
                                 backdrop = backdrop,
                                 editing = editing,
@@ -409,7 +421,7 @@ fun StartScreen(
 
         openFolder?.let { folder ->
             FolderOverlay(
-                folder, cellPx, gapPx, env, backdrop, controller, actions,
+                folder, cellPx, gapPx, marginPx, env, backdrop, controller, actions, turnstile, launchAnimated,
                 anchor = {
                     val rect = geometry.rects[folder.tile.id]
                     val top = gridCoords[0]?.takeIf { it.isAttached }?.localToWindow(Offset.Zero)?.y
@@ -511,10 +523,13 @@ private fun FolderOverlay(
     folder: StartItem.Folder,
     cellPx: Float,
     gapPx: Float,
+    marginPx: Float,
     env: TileEnv,
     backdrop: Backdrop?,
     controller: StartController,
     actions: StartActions,
+    turnstile: Turnstile,
+    launchAnimated: (origin: Any, launch: () -> Unit) -> Unit,
     anchor: () -> ClosedFloatingPointRange<Float>,
     onRename: () -> Unit,
 ) {
@@ -560,9 +575,18 @@ private fun FolderOverlay(
                 fontWeight = FontWeight.Light,
                 modifier = Modifier.height(PanelTitle).pointerInput(Unit) { detectTapGestures(onTap = { onRename() }) },
             )
-            Box(Modifier.fillMaxWidth().height(with(density) { geometry.height.toDp() })) {
+            val boxCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
+            Box(Modifier.fillMaxWidth().height(with(density) { geometry.height.toDp() }).onGloballyPositioned { boxCoords[0] = it }) {
+                val boxTop = if (turnstile.isIdle) 0f else boxCoords[0]?.takeIf { it.isAttached }?.localToWindow(Offset.Zero)?.y ?: 0f
                 folder.children.forEach { child ->
                     val rect = geometry.rects.getValue(child.tile.id)
+                    // Le dossier ouvert part en tourniquet avec l'accueil, l'enfant touché en dernier.
+                    val turn = if (turnstile.isIdle) TileTransform() else turnstile.transform(
+                        key = child.tile.id,
+                        screenRow = ((boxTop + rect.top) / geometry.step).toInt(),
+                        rightHalf = rect.center.x > (geometry.step * GRID_COLUMNS) / 2,
+                        pivotFractionX = -(rect.left + marginPx) / rect.width,
+                    )
                     key(child.tile.id) {
                         val w = with(density) { rect.width.toDp() }
                         val h = with(density) { rect.height.toDp() }
@@ -574,7 +598,7 @@ private fun FolderOverlay(
                                 },
                         ) {
                             val icon = rememberTileIcon(child.app, env.iconLoader)
-                            TileFrame(w, h, metro.accent, backdrop, TileTransform(), true, { bounds -> actions.launch(child.app, bounds) }) {
+                            TileFrame(w, h, metro.accent, backdrop, turn, true, { bounds -> launchAnimated(child.tile.id) { actions.launch(child.app, bounds) } }) {
                                 AppFace(icon, child.app.label, child.tile.size, w, h, LabelSize)
                             }
                             DropdownMenu(expanded = controller.childMenuId == child.tile.id, onDismissRequest = { controller.childMenuId = null }) {

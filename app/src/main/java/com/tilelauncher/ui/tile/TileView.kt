@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -58,10 +59,12 @@ import kotlin.math.min
 
 private const val MAX_TILT_DEGREES = 10f
 
-/** Per-tile transform driven by edit mode. */
+/** Transformation par tuile : mode édition, et tourniquet au lancement (rotationY autour de [pivotFractionX]). */
 data class TileTransform(
+    val rotationY: Float = 0f,
     val alpha: Float = 1f,
     val scale: Float = 1f,
+    val pivotFractionX: Float = 0.5f,
 )
 
 /** Start background showing through tiles. [shift] is read at draw time so scrolling redraws without recomposing. */
@@ -105,10 +108,11 @@ fun TileFrame(
             .onGloballyPositioned { coords[0] = it }
             .graphicsLayer {
                 rotationX = tiltX
-                rotationY = tiltY
+                rotationY = tiltY + transform.rotationY
                 scaleX = pressScale * transform.scale
                 scaleY = pressScale * transform.scale
                 alpha = transform.alpha
+                transformOrigin = TransformOrigin(transform.pivotFractionX, 0.5f)
                 cameraDistance = 12 * density
                 clip = true
             }

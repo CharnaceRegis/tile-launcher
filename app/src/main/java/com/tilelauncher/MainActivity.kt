@@ -1,6 +1,7 @@
 package com.tilelauncher
 
 import android.app.role.RoleManager
+import android.app.ActivityOptions
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Intent
@@ -37,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.tilelauncher.data.AppEntry
@@ -44,21 +46,26 @@ import com.tilelauncher.data.ShortcutRef
 import com.tilelauncher.data.TileSize
 import com.tilelauncher.ui.tile.ShortcutMenuActions
 import com.tilelauncher.ui.applist.AppListScreen
+import com.tilelauncher.ui.applist.rowKey
 import com.tilelauncher.ui.settings.SettingsScreen
 import com.tilelauncher.ui.settings.WelcomeScreen
 import com.tilelauncher.ui.start.StartActions
 import com.tilelauncher.ui.start.StartController
 import com.tilelauncher.ui.start.StartScreen
 import com.tilelauncher.ui.start.TileEnv
+import com.tilelauncher.ui.start.Turnstile
 import com.tilelauncher.ui.theme.MetroTheme
 import com.tilelauncher.ui.theme.metroColors
 import com.tilelauncher.ui.theme.resolveLight
 import com.tilelauncher.widgets.WidgetPicker
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.graphics.Color as ComposeColor
 
 private const val PAGE_START = 0
@@ -73,6 +80,8 @@ class MainActivity : ComponentActivity() {
     private val lifecycleEvents = MutableSharedFlow<Lifecycle.Event>(extraBufferCapacity = 8)
     private val resumed = MutableStateFlow(false)
     private val resumeCount = MutableStateFlow(0)
+    // Compte les fins de transition d'entrée : le fly-in attend la suivante pour ne pas se jouer sous la fenêtre qui se referme.
+    private val enterAnimations = MutableStateFlow(0)
     // Android met l'activité en pause avant onNewIntent, même au premier plan : seul un ON_STOP dit qu'on revient d'une appli.
     private var stoppedSinceResume = false
 
@@ -100,8 +109,13 @@ class MainActivity : ComponentActivity() {
             }
         })
         setContent {
-            LauncherRoot(this, viewModel, homePresses, lifecycleEvents, resumed, resumeCount)
+            LauncherRoot(this, viewModel, homePresses, lifecycleEvents, resumed, resumeCount, enterAnimations)
         }
+    }
+
+    override fun onEnterAnimationComplete() {
+        super.onEnterAnimationComplete()
+        enterAnimations.value++
     }
 
     override fun onStart() {
@@ -188,6 +202,7 @@ private fun LauncherRoot(
     lifecycleEvents: SharedFlow<Lifecycle.Event>,
     resumed: StateFlow<Boolean>,
     resumeCount: StateFlow<Int>,
+    enterAnimations: StateFlow<Int>,
 ) {
     val settings by viewModel.settings.collectAsState()
     val light = resolveLight(settings.theme)
@@ -227,6 +242,51 @@ private fun LauncherRoot(
             uri?.let(viewModel::importNova)
         }
         val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+
+        val view = LocalView.current
+        val turnstile = remember { Turnstile() }
+        // Relu à chaque usage : le réglage peut changer pendant que le launcher tourne.
+        fun animationsOff() = Settings.Global.getFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        // Les tuiles se cachent quand le launcher quitte l'écran et reviennent à la fin de la transition
+        // de retour : au resume, la fenêtre de l'appli couvre encore l'écran le temps qu'elle se referme.
+        LaunchedEffect(Unit) {
+            var enterAtStop = enterAnimations.value
+            lifecycleEvents.collect { event ->
+                when (event) {
+                    Lifecycle.Event.ON_STOP -> {
+                        enterAtStop = enterAnimations.value
+                        if (animationsOff()) turnstile.reset() else turnstile.prepareFlyIn()
+                    }
+                    Lifecycle.Event.ON_RESUME -> if (!turnstile.isIdle) scope.launch {
+                        // Filet : sans fin de transition annoncée (pas de transition, ou lancement raté), on part quand même.
+                        withTimeoutOrNull(1_000) { enterAnimations.first { it > enterAtStop } }
+                        turnstile.flyIn()
+                    }
+                    else -> Unit
+                }
+            }
+        }
+
+        /** La fenêtre de l'appli grandit depuis la tuile ou la ligne touchée. */
+        fun openOptions(bounds: Rect?): Bundle? = bounds?.let {
+            val origin = IntArray(2).also(view::getLocationInWindow)
+            ActivityOptions.makeScaleUpAnimation(view, it.left - origin[0], it.top - origin[1], it.width(), it.height()).toBundle()
+        }
+
+        fun launchAnimated(origin: Any, launch: () -> Unit) {
+            // Animations coupées dans Android : lancement direct. Tourniquet en cours : on ignore l'appui.
+            if (animationsOff()) {
+                launch()
+                return
+            }
+            if (!turnstile.isIdle) return
+            scope.launch {
+                turnstile.out(origin, launch)
+                // L'appli devrait nous couvrir ; encore au premier plan veut dire que le lancement a échoué.
+                delay(1_200)
+                if (resumed.value && turnstile.mode == Turnstile.Mode.OUT) turnstile.flyIn()
+            }
+        }
 
         // Home while already home: close overlays, then the app list, then scroll Start to the top.
         LaunchedEffect(Unit) {
@@ -268,7 +328,7 @@ private fun LauncherRoot(
         val shortcutMenu = remember {
             ShortcutMenuActions(
                 load = viewModel::shortcutsFor,
-                launch = { viewModel.launchShortcut(it.ref, null) },
+                launch = { viewModel.launchShortcut(it.ref, null, null) },
                 pin = viewModel::pinShortcut,
             )
         }
@@ -283,7 +343,7 @@ private fun LauncherRoot(
         }
         val actions = remember {
             object : StartActions {
-                override fun launch(app: AppEntry, bounds: Rect?) = viewModel.launch(app, bounds)
+                override fun launch(app: AppEntry, bounds: Rect?) = viewModel.launch(app, bounds, openOptions(bounds))
                 override fun unpin(tileId: Long) = viewModel.unpin(tileId)
                 override fun resize(tileId: Long, size: TileSize) = viewModel.resize(tileId, size)
                 override fun place(tileId: Long, col: Int, row: Int) = viewModel.place(tileId, col, row)
@@ -296,7 +356,7 @@ private fun LauncherRoot(
                 override fun openSettings() {
                     settingsOpen = true
                 }
-                override fun launchShortcut(ref: ShortcutRef, bounds: Rect?) = viewModel.launchShortcut(ref, bounds)
+                override fun launchShortcut(ref: ShortcutRef, bounds: Rect?) = viewModel.launchShortcut(ref, bounds, openOptions(bounds))
                 override fun tidy() = viewModel.tidy()
                 override fun undoTidy() = viewModel.undoTidy()
                 override fun forgetTidy() = viewModel.forgetTidy()
@@ -329,6 +389,8 @@ private fun LauncherRoot(
                             env = env,
                             lifecycleEvents = lifecycleEvents,
                             canUndoTidy = canUndoTidy,
+                            turnstile = turnstile,
+                            launchAnimated = ::launchAnimated,
                             actions = actions,
                             controller = startController,
                         )
@@ -339,7 +401,10 @@ private fun LauncherRoot(
                             onQueryChange = { query = it },
                             listState = appListState,
                             iconLoader = viewModel.iconLoader,
-                            onLaunch = viewModel::launch,
+                            turnstile = turnstile,
+                            onLaunch = { app, bounds ->
+                                launchAnimated(rowKey(app)) { viewModel.launch(app, bounds, openOptions(bounds)) }
+                            },
                             onPin = viewModel::pin,
                             onAppInfo = viewModel::openAppInfo,
                             onUninstall = viewModel::uninstall,

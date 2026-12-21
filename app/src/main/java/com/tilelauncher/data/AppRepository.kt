@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.LauncherApps
 import android.graphics.Rect
 import android.net.Uri
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -81,8 +82,8 @@ class AppRepository(
             .sortedWith(compareBy(collator) { it.label })
     }
 
-    fun launch(app: AppEntry, sourceBounds: Rect?) {
-        runCatching { launcherApps.startMainActivity(app.key.component, app.user, sourceBounds, null) }
+    fun launch(app: AppEntry, sourceBounds: Rect?, options: Bundle?) {
+        runCatching { launcherApps.startMainActivity(app.key.component, app.user, sourceBounds, options) }
             .onFailure { toast("Couldn't open ${app.label}") }
     }
 
