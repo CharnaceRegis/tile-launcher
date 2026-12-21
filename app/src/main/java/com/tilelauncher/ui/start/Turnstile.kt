@@ -12,9 +12,9 @@ import androidx.compose.runtime.setValue
 import com.tilelauncher.ui.tile.TileTransform
 
 /**
- * Le tourniquet WP : les éléments pivotent autour du bord gauche de l'écran, décalés ligne par
- * ligne depuis le haut, l'élément touché partant en dernier. [flyIn] le rejoue à l'envers au
- * retour sur le launcher. Une seule instance, partagée par Start et la liste d'applis.
+ * Le lancement WP : seul l'élément touché pivote sur son bord gauche et s'efface, les autres ne
+ * bougent pas. [flyIn] le ramène au retour sur le launcher. Une seule instance, partagée par
+ * Start et la liste d'applis.
  */
 @Stable
 class Turnstile {
@@ -28,85 +28,61 @@ class Turnstile {
 
     val isIdle: Boolean get() = mode == Mode.IDLE
 
-    /**
-     * Transformation d'un élément. [screenRow] est sa ligne comptée depuis le haut de l'écran,
-     * [pivotFractionX] place le pivot sur le bord gauche de l'écran.
-     */
-    fun transform(key: Any, screenRow: Int, rightHalf: Boolean, pivotFractionX: Float): TileTransform {
-        if (mode == Mode.IDLE) return NONE
-        val local = TurnstileTiming.progress(elapsed.value, screenRow, rightHalf, isOrigin = key == origin)
+    fun transform(key: Any): TileTransform {
+        if (mode == Mode.IDLE || key != origin) return NONE
+        val local = (elapsed.value / ITEM_MS).coerceIn(0f, 1f)
         return when (mode) {
             Mode.OUT -> {
                 val e = FastOutLinearInEasing.transform(local)
-                TileTransform(rotationY = 85f * e, alpha = if (local >= 1f) 0f else 1f - e * e, pivotFractionX = pivotFractionX)
+                TileTransform(rotationY = 85f * e, alpha = if (local >= 1f) 0f else 1f - e * e, pivotFractionX = 0f)
             }
             Mode.IN -> {
                 val e = LinearOutSlowInEasing.transform(local)
-                TileTransform(rotationY = -85f * (1f - e), alpha = if (local <= 0f) 0f else e, pivotFractionX = pivotFractionX)
+                TileTransform(rotationY = -85f * (1f - e), alpha = if (local <= 0f) 0f else e, pivotFractionX = 0f)
             }
             Mode.IDLE -> NONE
         }
     }
 
-    /** Joue la sortie et appelle [onLaunch] en cours de route, pour que la fenêtre de l'appli grandisse pendant que les derniers éléments partent. */
+    /** Joue la sortie et appelle [onLaunch] en cours de route, pour que la fenêtre de l'appli grandisse pendant que la tuile part. */
     suspend fun out(origin: Any, onLaunch: () -> Unit) {
         this.origin = origin
-        val total = TurnstileTiming.OUT_MS
         elapsed.snapTo(0f)
         mode = Mode.OUT
         // Lancement accroché à l'avancement, pas à un delay : l'animation suit l'échelle d'animation d'Android, un delay non.
         var launched = false
-        elapsed.animateTo(total, tween(total.toInt(), easing = LinearEasing)) {
-            if (!launched && value >= total * TurnstileTiming.LAUNCH_AT) {
+        elapsed.animateTo(ITEM_MS, tween(ITEM_MS.toInt(), easing = LinearEasing)) {
+            if (!launched && value >= ITEM_MS * LAUNCH_AT) {
                 launched = true
                 onLaunch()
             }
         }
     }
 
-    /** Masque tout pour que le prochain [flyIn] parte de rien (appelé quand le launcher est caché). */
+    /** Masque la tuile lancée pour que le prochain [flyIn] parte de rien (appelé quand le launcher est caché). Sans lancement, rien à rejouer. */
     suspend fun prepareFlyIn() {
-        origin = null
+        if (origin == null) return
         elapsed.snapTo(0f)
         mode = Mode.IN
     }
 
     suspend fun flyIn() {
         if (mode != Mode.IN) prepareFlyIn()
-        val total = TurnstileTiming.IN_MS
         elapsed.snapTo(0f)
-        elapsed.animateTo(total, tween(total.toInt(), easing = LinearEasing))
-        mode = Mode.IDLE
+        elapsed.animateTo(ITEM_MS, tween(ITEM_MS.toInt(), easing = LinearEasing))
+        reset()
     }
 
     suspend fun reset() {
+        origin = null
         elapsed.snapTo(0f)
         mode = Mode.IDLE
     }
 
     private companion object {
         val NONE = TileTransform()
-    }
-}
-
-/** Le minutage du tourniquet, sans Compose, pour être testé en unit. */
-internal object TurnstileTiming {
-    const val ITEM_MS = 200f
-    const val ROW_STAGGER_MS = 15f
-    const val COLUMN_STAGGER_MS = 10f
-    const val ORIGIN_EXTRA_MS = 35f
-    const val MAX_ROWS = 8
-    /** Fraction de la sortie après laquelle l'appli est lancée. */
-    const val LAUNCH_AT = 0.55f
-
-    private const val MAX_DELAY = MAX_ROWS * ROW_STAGGER_MS + COLUMN_STAGGER_MS
-    const val OUT_MS = MAX_DELAY + ORIGIN_EXTRA_MS + ITEM_MS
-    const val IN_MS = MAX_DELAY + ITEM_MS
-
-    /** Avancement 0..1 d'un élément à [elapsedMs] : l'origine attend que tous les autres soient partis. */
-    fun progress(elapsedMs: Float, screenRow: Int, rightHalf: Boolean, isOrigin: Boolean): Float {
-        val start = if (isOrigin) MAX_DELAY + ORIGIN_EXTRA_MS
-        else screenRow.coerceIn(0, MAX_ROWS) * ROW_STAGGER_MS + if (rightHalf) COLUMN_STAGGER_MS else 0f
-        return ((elapsedMs - start) / ITEM_MS).coerceIn(0f, 1f)
+        const val ITEM_MS = 200f
+        /** Fraction de la sortie après laquelle l'appli est lancée. */
+        const val LAUNCH_AT = 0.55f
     }
 }

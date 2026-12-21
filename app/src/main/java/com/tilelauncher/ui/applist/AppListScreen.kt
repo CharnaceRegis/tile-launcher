@@ -35,7 +35,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import com.tilelauncher.ui.start.Turnstile
@@ -155,14 +155,8 @@ fun AppListScreen(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                itemsIndexed(rows, key = { _, r -> r.key }) { index, row ->
-                    // La position de défilement n'est lue que pendant le tourniquet, pour que défiler ne recompose pas les lignes.
-                    val turn = if (turnstile.isIdle) null else turnstile.transform(
-                        key = row.key,
-                        screenRow = index - listState.firstVisibleItemIndex,
-                        rightHalf = false,
-                        pivotFractionX = 0f,
-                    )
+                items(rows, key = { it.key }) { row ->
+                    val turn = if (turnstile.isIdle) null else turnstile.transform(row.key)
                     Box(
                         Modifier.graphicsLayer {
                             if (turn != null) {

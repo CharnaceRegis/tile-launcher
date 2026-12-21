@@ -262,8 +262,6 @@ fun StartScreen(
                         )
                     },
             ) {
-                // Lu seulement pendant le tourniquet : hors animation, rien ne dépend de la position.
-                val gridTop = if (turnstile.isIdle) 0f else gridCoords[0]?.takeIf { it.isAttached }?.localToWindow(Offset.Zero)?.y ?: 0f
                 items.filter { it.tile.id in geometry.rects }.forEach { item ->
                     key(item.tile.id) {
                         val rect = geometry.rects.getValue(item.tile.id)
@@ -290,12 +288,7 @@ fun StartScreen(
                             label = "editScale",
                         )
                         val editAlpha by animateFloatAsState(if (editing && !selected && !folderTarget) 0.6f else 1f, label = "editAlpha")
-                        val turn = if (turnstile.isIdle) TileTransform() else turnstile.transform(
-                            key = item.tile.id,
-                            screenRow = ((gridTop + rect.top) / geometry.step).toInt(),
-                            rightHalf = rect.center.x > widthPx / 2,
-                            pivotFractionX = -(rect.left + marginPx) / rect.width,
-                        )
+                        val turn = if (turnstile.isIdle) TileTransform() else turnstile.transform(item.tile.id)
                         Box(
                             Modifier
                                 .offset { position.value }
@@ -575,18 +568,10 @@ private fun FolderOverlay(
                 fontWeight = FontWeight.Light,
                 modifier = Modifier.height(PanelTitle).pointerInput(Unit) { detectTapGestures(onTap = { onRename() }) },
             )
-            val boxCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
-            Box(Modifier.fillMaxWidth().height(with(density) { geometry.height.toDp() }).onGloballyPositioned { boxCoords[0] = it }) {
-                val boxTop = if (turnstile.isIdle) 0f else boxCoords[0]?.takeIf { it.isAttached }?.localToWindow(Offset.Zero)?.y ?: 0f
+            Box(Modifier.fillMaxWidth().height(with(density) { geometry.height.toDp() })) {
                 folder.children.forEach { child ->
                     val rect = geometry.rects.getValue(child.tile.id)
-                    // Le dossier ouvert part en tourniquet avec l'accueil, l'enfant touché en dernier.
-                    val turn = if (turnstile.isIdle) TileTransform() else turnstile.transform(
-                        key = child.tile.id,
-                        screenRow = ((boxTop + rect.top) / geometry.step).toInt(),
-                        rightHalf = rect.center.x > (geometry.step * GRID_COLUMNS) / 2,
-                        pivotFractionX = -(rect.left + marginPx) / rect.width,
-                    )
+                    val turn = if (turnstile.isIdle) TileTransform() else turnstile.transform(child.tile.id)
                     key(child.tile.id) {
                         val w = with(density) { rect.width.toDp() }
                         val h = with(density) { rect.height.toDp() }
