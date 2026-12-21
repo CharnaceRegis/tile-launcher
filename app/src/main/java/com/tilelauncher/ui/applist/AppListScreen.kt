@@ -1,5 +1,6 @@
 package com.tilelauncher.ui.applist
 
+import androidx.compose.ui.res.stringResource
 import android.graphics.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
@@ -240,7 +241,7 @@ private fun SearchBox(query: String, onQueryChange: (String) -> Unit, onGo: () -
                     .padding(horizontal = 10.dp, vertical = 9.dp),
             ) {
                 if (query.isEmpty()) {
-                    Text("search", color = Color(0xFF666666), fontSize = 18.sp)
+                    Text(stringResource(R.string.search), color = Color(0xFF666666), fontSize = 18.sp)
                 }
                 inner()
             }
@@ -319,10 +320,10 @@ private fun AppRow(
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             if (menuOpen) ShortcutMenuItems(app, shortcutMenu, onDone = { menuOpen = false })
             if (!isPinned) {
-                DropdownMenuItem(text = { Text("pin to start") }, onClick = { menuOpen = false; onPin(app) })
+                DropdownMenuItem(text = { Text(stringResource(R.string.pin_to_start)) }, onClick = { menuOpen = false; onPin(app) })
             }
-            DropdownMenuItem(text = { Text("app info") }, onClick = { menuOpen = false; onAppInfo(app) })
-            DropdownMenuItem(text = { Text("uninstall") }, onClick = { menuOpen = false; onUninstall(app) })
+            DropdownMenuItem(text = { Text(stringResource(R.string.app_info)) }, onClick = { menuOpen = false; onAppInfo(app) })
+            DropdownMenuItem(text = { Text(stringResource(R.string.uninstall)) }, onClick = { menuOpen = false; onUninstall(app) })
         }
     }
 }
@@ -373,7 +374,7 @@ private fun SettingsButton(onClick: () -> Unit) {
     Box(Modifier.size(40.dp).clickable(onClick = onClick)) {
         Icon(
             painterResource(R.drawable.ic_settings),
-            contentDescription = "launcher settings",
+            contentDescription = stringResource(R.string.launcher_settings),
             tint = LocalMetro.current.foreground,
             modifier = Modifier.align(Alignment.Center).size(28.dp),
         )

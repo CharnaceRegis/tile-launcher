@@ -1,5 +1,7 @@
 package com.tilelauncher.widgets
 
+import com.tilelauncher.R
+import androidx.compose.ui.res.stringResource
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
@@ -44,7 +46,7 @@ fun WidgetView(host: AppWidgetHost, manager: AppWidgetManager, widgetId: Int, wi
     val info = remember(widgetId) { manager.getAppWidgetInfo(widgetId) }
     if (info == null) {
         Box(Modifier.fillMaxSize()) {
-            Text("widget unavailable", color = OnTile, fontSize = 14.sp, modifier = Modifier.align(Alignment.Center))
+            Text(stringResource(R.string.widget_unavailable), color = OnTile, fontSize = 14.sp, modifier = Modifier.align(Alignment.Center))
         }
         return
     }
@@ -71,10 +73,10 @@ fun WidgetPicker(providers: List<AppWidgetProviderInfo>, onPick: (AppWidgetProvi
                 .background(metro.chrome)
                 .padding(vertical = 16.dp),
         ) {
-            Text("choose a widget", fontSize = 26.sp, fontWeight = FontWeight.Light, modifier = Modifier.padding(horizontal = 20.dp))
+            Text(stringResource(R.string.choose_widget), fontSize = 26.sp, fontWeight = FontWeight.Light, modifier = Modifier.padding(horizontal = 20.dp))
             Spacer(Modifier.size(8.dp))
             if (providers.isEmpty()) {
-                Text("No widgets are installed.", color = metro.subtle, modifier = Modifier.padding(20.dp))
+                Text(stringResource(R.string.no_widgets), color = metro.subtle, modifier = Modifier.padding(20.dp))
             }
             LazyColumn {
                 items(providers, key = { it.provider.flattenToString() }) { info ->

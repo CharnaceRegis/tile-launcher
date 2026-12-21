@@ -1,5 +1,6 @@
 package com.tilelauncher.data
 
+import com.tilelauncher.R
 import android.content.Context
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
@@ -60,7 +61,7 @@ class Shortcuts(private val context: Context) {
     fun start(ref: ShortcutRef, bounds: Rect?, options: Bundle?) {
         val user = userFor(ref.userSerial)
         runCatching { launcherApps.startShortcut(ref.packageName, ref.id, bounds, options, user ?: return) }
-            .onFailure { Toast.makeText(context, "That shortcut isn't available any more", Toast.LENGTH_SHORT).show() }
+            .onFailure { Toast.makeText(context, R.string.toast_shortcut_gone, Toast.LENGTH_SHORT).show() }
     }
 
     /**

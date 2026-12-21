@@ -1,5 +1,7 @@
 package com.tilelauncher.ui.start
 
+import com.tilelauncher.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -110,10 +112,11 @@ fun SizePicker(expanded: Boolean, current: TileSize, sizes: List<TileSize>, onPi
             Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 row.forEach { size ->
                     val ink = if (size == current) metro.accent else metro.foreground
+                    val sizeLabel = stringResource(R.string.tile_size, size.w, size.h)
                     Box(
                         Modifier
                             .clickable { onPick(size) }
-                            .semantics { contentDescription = "${size.w} by ${size.h}" }
+                            .semantics { contentDescription = sizeLabel }
                             .width(slot)
                             .heightIn(min = 48.dp)
                             .padding(8.dp),
@@ -179,7 +182,7 @@ fun UndoBar(message: String, onUndo: () -> Unit, modifier: Modifier = Modifier) 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(message, Modifier.weight(1f), color = metro.foreground)
-        TextButton(onClick = onUndo) { Text("undo") }
+        TextButton(onClick = onUndo) { Text(stringResource(R.string.undo)) }
     }
 }
 
@@ -188,10 +191,10 @@ fun RenameDialog(initial: String, onDone: (String) -> Unit, onDismiss: () -> Uni
     var text by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("name folder") },
+        title = { Text(stringResource(R.string.name_folder)) },
         text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true) },
-        confirmButton = { TextButton(onClick = { onDone(text) }) { Text("done") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("cancel") } },
+        confirmButton = { TextButton(onClick = { onDone(text) }) { Text(stringResource(R.string.done)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
         shape = RectangleShape,
     )
 }

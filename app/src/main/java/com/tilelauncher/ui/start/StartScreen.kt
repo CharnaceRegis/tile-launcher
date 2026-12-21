@@ -1,5 +1,7 @@
 package com.tilelauncher.ui.start
 
+import com.tilelauncher.R
+import androidx.compose.ui.res.stringResource
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.graphics.Rect
@@ -370,7 +372,7 @@ fun StartScreen(
                                     ShortcutMenuItems(selected.app, env.shortcutMenu, onDone = { moreMenuOpen = false })
                                 }
                                 if (selected is StartItem.Folder) {
-                                    DropdownMenuItem(text = { Text("rename") }, onClick = {
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, onClick = {
                                         moreMenuOpen = false
                                         renameId = selected.tile.id
                                     })
@@ -384,15 +386,15 @@ fun StartScreen(
                 controller.menuAt?.let { at ->
                     Box(Modifier.offset { at.round() }.size(1.dp)) {
                         DropdownMenu(expanded = true, onDismissRequest = { controller.menuAt = null }) {
-                            DropdownMenuItem(text = { Text("add widget") }, onClick = {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.add_widget)) }, onClick = {
                                 controller.menuAt = null
                                 actions.addWidget()
                             })
-                            DropdownMenuItem(text = { Text("tidy tiles") }, onClick = {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.tidy_tiles)) }, onClick = {
                                 controller.menuAt = null
                                 actions.tidy()
                             })
-                            DropdownMenuItem(text = { Text("launcher settings") }, onClick = {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.launcher_settings)) }, onClick = {
                                 controller.menuAt = null
                                 actions.openSettings()
                             })
@@ -429,7 +431,7 @@ fun StartScreen(
                 delay(UNDO_MS)
                 actions.forgetTidy()
             }
-            UndoBar("tiles tidied", actions::undoTidy, Modifier.align(Alignment.BottomCenter))
+            UndoBar(stringResource(R.string.tiles_tidied), actions::undoTidy, Modifier.align(Alignment.BottomCenter))
         }
     }
 
@@ -471,7 +473,7 @@ private fun StartTile(
             TileFrame(widthDp, heightDp, accent, backdrop, transform, !editing, onTap) {
                 FolderTileContent(item.children, size, env.iconLoader)
                 // Plat : les miniatures prennent la hauteur, le nom n'a plus de place.
-                if (!size.compact && !size.flat) TileLabel(item.tile.title ?: "folder", labelSize)
+                if (!size.compact && !size.flat) TileLabel(item.tile.title ?: stringResource(R.string.folder), labelSize)
             }
         }
         is StartItem.Shortcut -> {
@@ -563,7 +565,7 @@ private fun FolderOverlay(
                 .padding(horizontal = ScreenMargin, vertical = PanelPadding),
         ) {
             Text(
-                folder.tile.title ?: "folder",
+                folder.tile.title ?: stringResource(R.string.folder),
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Light,
                 modifier = Modifier.height(PanelTitle).pointerInput(Unit) { detectTapGestures(onTap = { onRename() }) },
@@ -587,11 +589,11 @@ private fun FolderOverlay(
                                 AppFace(icon, child.app.label, child.tile.size, w, h, LabelSize)
                             }
                             DropdownMenu(expanded = controller.childMenuId == child.tile.id, onDismissRequest = { controller.childMenuId = null }) {
-                                DropdownMenuItem(text = { Text("remove from folder") }, onClick = {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.remove_from_folder)) }, onClick = {
                                     controller.childMenuId = null
                                     actions.removeFromFolder(child.tile.id)
                                 })
-                                DropdownMenuItem(text = { Text("unpin") }, onClick = {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.unpin)) }, onClick = {
                                     controller.childMenuId = null
                                     actions.unpin(child.tile.id)
                                 })

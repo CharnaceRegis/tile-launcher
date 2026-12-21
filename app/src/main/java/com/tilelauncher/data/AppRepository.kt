@@ -1,5 +1,6 @@
 package com.tilelauncher.data
 
+import com.tilelauncher.R
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
@@ -84,12 +85,12 @@ class AppRepository(
 
     fun launch(app: AppEntry, sourceBounds: Rect?, options: Bundle?) {
         runCatching { launcherApps.startMainActivity(app.key.component, app.user, sourceBounds, options) }
-            .onFailure { toast("Couldn't open ${app.label}") }
+            .onFailure { toast(context.getString(R.string.toast_cant_open, app.label)) }
     }
 
     fun openAppInfo(app: AppEntry) {
         runCatching { launcherApps.startAppDetailsActivity(app.key.component, app.user, null, null) }
-            .onFailure { toast("Couldn't open app info") }
+            .onFailure { toast(context.getString(R.string.toast_cant_open_info)) }
     }
 
     fun uninstall(app: AppEntry) {
@@ -97,7 +98,7 @@ class AppRepository(
             .putExtra(Intent.EXTRA_USER, app.user)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { context.startActivity(intent) }
-            .onFailure { toast("Couldn't uninstall ${app.label}") }
+            .onFailure { toast(context.getString(R.string.toast_cant_uninstall, app.label)) }
     }
 
     private fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()

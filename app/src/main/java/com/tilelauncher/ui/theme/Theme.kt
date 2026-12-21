@@ -18,29 +18,29 @@ import androidx.compose.ui.text.font.FontWeight
 import com.tilelauncher.R
 import com.tilelauncher.data.ThemeMode
 
-/** The 20 Windows Phone 8 / 8.1 accent colors. */
+/** The 20 Windows Phone 8 / 8.1 accent colors, with their name as a string resource. */
 object Accents {
-    val all: List<Pair<String, Color>> = listOf(
-        "lime" to Color(0xFFA4C400),
-        "green" to Color(0xFF60A917),
-        "emerald" to Color(0xFF008A00),
-        "teal" to Color(0xFF00ABA9),
-        "cyan" to Color(0xFF1BA1E2),
-        "cobalt" to Color(0xFF0050EF),
-        "indigo" to Color(0xFF6A00FF),
-        "violet" to Color(0xFFAA00FF),
-        "pink" to Color(0xFFF472D0),
-        "magenta" to Color(0xFFD80073),
-        "crimson" to Color(0xFFA20025),
-        "red" to Color(0xFFE51400),
-        "orange" to Color(0xFFFA6800),
-        "amber" to Color(0xFFF0A30A),
-        "yellow" to Color(0xFFE3C800),
-        "brown" to Color(0xFF825A2C),
-        "olive" to Color(0xFF6D8764),
-        "steel" to Color(0xFF647687),
-        "mauve" to Color(0xFF76608A),
-        "taupe" to Color(0xFF87794E),
+    val all: List<Pair<Int, Color>> = listOf(
+        R.string.accent_lime to Color(0xFFA4C400),
+        R.string.accent_green to Color(0xFF60A917),
+        R.string.accent_emerald to Color(0xFF008A00),
+        R.string.accent_teal to Color(0xFF00ABA9),
+        R.string.accent_cyan to Color(0xFF1BA1E2),
+        R.string.accent_cobalt to Color(0xFF0050EF),
+        R.string.accent_indigo to Color(0xFF6A00FF),
+        R.string.accent_violet to Color(0xFFAA00FF),
+        R.string.accent_pink to Color(0xFFF472D0),
+        R.string.accent_magenta to Color(0xFFD80073),
+        R.string.accent_crimson to Color(0xFFA20025),
+        R.string.accent_red to Color(0xFFE51400),
+        R.string.accent_orange to Color(0xFFFA6800),
+        R.string.accent_amber to Color(0xFFF0A30A),
+        R.string.accent_yellow to Color(0xFFE3C800),
+        R.string.accent_brown to Color(0xFF825A2C),
+        R.string.accent_olive to Color(0xFF6D8764),
+        R.string.accent_steel to Color(0xFF647687),
+        R.string.accent_mauve to Color(0xFF76608A),
+        R.string.accent_taupe to Color(0xFF87794E),
     )
     val Cobalt = Color(0xFF0050EF)
 }

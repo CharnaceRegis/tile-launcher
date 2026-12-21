@@ -1,5 +1,7 @@
 package com.tilelauncher.ui.settings
 
+import com.tilelauncher.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,15 +36,15 @@ fun WelcomeScreen(onMakeDefault: () -> Unit, onDone: () -> Unit) {
             .padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("hello", fontSize = 76.sp, fontWeight = FontWeight.Light)
+        Text(stringResource(R.string.welcome_hello), fontSize = 76.sp, fontWeight = FontWeight.Light)
         Text(
-            "Tile Launcher puts your apps on your home screen as tiles.",
+            stringResource(R.string.welcome_intro),
             fontSize = 19.sp,
         )
         Spacer(Modifier.padding(4.dp))
-        Text("Make it your home screen so the home button opens it.", fontSize = 16.sp, color = metro.subtle)
-        MetroButton("set as home screen", onMakeDefault)
+        Text(stringResource(R.string.welcome_make_default), fontSize = 16.sp, color = metro.subtle)
+        MetroButton(stringResource(R.string.welcome_set_home), onMakeDefault)
         Spacer(Modifier.weight(1f))
-        MetroButton("get started", onDone, filled = true)
+        MetroButton(stringResource(R.string.welcome_get_started), onDone, filled = true)
     }
 }

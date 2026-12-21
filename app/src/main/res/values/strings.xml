@@ -1,3 +1,119 @@
 <resources>
     <string name="app_name">Tile Launcher</string>
+
+    <!-- Commun -->
+    <string name="cancel">cancel</string>
+    <string name="done">done</string>
+    <string name="undo">undo</string>
+    <string name="folder">folder</string>
+    <string name="pin_to_start">pin to start</string>
+    <string name="launcher_settings">launcher settings</string>
+
+    <!-- Accueil -->
+    <string name="rename">rename</string>
+    <string name="add_widget">add widget</string>
+    <string name="tidy_tiles">tidy tiles</string>
+    <string name="tiles_tidied">tiles tidied</string>
+    <string name="remove_from_folder">remove from folder</string>
+    <string name="unpin">unpin</string>
+    <string name="name_folder">name folder</string>
+    <string name="tile_size">%1$d by %2$d</string>
+
+    <!-- Liste d'applis -->
+    <string name="search">search</string>
+    <string name="app_info">app info</string>
+    <string name="uninstall">uninstall</string>
+
+    <!-- Épingler -->
+    <string name="pin">pin</string>
+
+    <!-- Bienvenue -->
+    <string name="welcome_hello">hello</string>
+    <string name="welcome_intro">Tile Launcher puts your apps on your home screen as tiles.</string>
+    <string name="welcome_make_default">Make it your home screen so the home button opens it.</string>
+    <string name="welcome_set_home">set as home screen</string>
+    <string name="welcome_get_started">get started</string>
+
+    <!-- Widgets -->
+    <string name="widget_unavailable">widget unavailable</string>
+    <string name="choose_widget">choose a widget</string>
+    <string name="no_widgets">No widgets are installed.</string>
+
+    <!-- Réglages : pages du pivot -->
+    <string name="page_theme">theme</string>
+    <string name="page_start">start</string>
+    <string name="page_tiles">tiles</string>
+    <string name="page_backup">backup</string>
+
+    <!-- Réglages : thème -->
+    <string name="section_background">background</string>
+    <string name="theme_dark">dark</string>
+    <string name="theme_light">light</string>
+    <string name="theme_system">system</string>
+    <string name="section_accent">accent color</string>
+    <string name="accent_lime">lime</string>
+    <string name="accent_green">green</string>
+    <string name="accent_emerald">emerald</string>
+    <string name="accent_teal">teal</string>
+    <string name="accent_cyan">cyan</string>
+    <string name="accent_cobalt">cobalt</string>
+    <string name="accent_indigo">indigo</string>
+    <string name="accent_violet">violet</string>
+    <string name="accent_pink">pink</string>
+    <string name="accent_magenta">magenta</string>
+    <string name="accent_crimson">crimson</string>
+    <string name="accent_red">red</string>
+    <string name="accent_orange">orange</string>
+    <string name="accent_amber">amber</string>
+    <string name="accent_yellow">yellow</string>
+    <string name="accent_brown">brown</string>
+    <string name="accent_olive">olive</string>
+    <string name="accent_steel">steel</string>
+    <string name="accent_mauve">mauve</string>
+    <string name="accent_taupe">taupe</string>
+
+    <!-- Réglages : accueil -->
+    <string name="default_home">default home screen</string>
+    <string name="default_home_why">open Tile Launcher with the home button</string>
+    <string name="section_start_background">start background</string>
+    <string name="start_background_hint">A picture that shows through your tiles.</string>
+    <string name="choose">choose</string>
+    <string name="remove">remove</string>
+    <string name="parallax">parallax</string>
+    <string name="parallax_detail">background drifts as you scroll</string>
+    <string name="toggle_on">On</string>
+    <string name="toggle_off">Off</string>
+    <string name="granted_on">on</string>
+    <string name="turn_on">turn on</string>
+
+    <!-- Réglages : tuiles -->
+    <string name="section_icon_style">icon style</string>
+    <string name="icon_style_glyph">glyph (white, where the app provides one)</string>
+    <string name="icon_style_color">full color</string>
+    <string name="section_icon_pack">icon pack</string>
+    <string name="icon_pack_none">none</string>
+    <string name="icon_pack_hint">Install an icon pack (ADW/Nova format) to use it here.</string>
+
+    <!-- Réglages : sauvegarde -->
+    <string name="backup_hint">Save your tiles, folders and theme to a file, or restore them from one. Your layout is also included in Android\'s automatic backup.</string>
+    <string name="export">export</string>
+    <string name="import_backup">import</string>
+    <string name="nova_hint">Import your home screen from Nova Launcher. This replaces your tiles.</string>
+    <string name="import_nova">import from nova</string>
+
+    <!-- Messages -->
+    <string name="toast_bad_picture">Couldn\'t use that picture</string>
+    <string name="toast_exported">Layout exported</string>
+    <string name="toast_export_failed">Export failed</string>
+    <string name="toast_not_backup">That file isn\'t a Tile Launcher backup</string>
+    <string name="toast_imported">Layout imported</string>
+    <string name="toast_not_nova">That file isn\'t a Nova backup</string>
+    <plurals name="toast_nova_imported">
+        <item quantity="one">Imported %d app from Nova</item>
+        <item quantity="other">Imported %d apps from Nova</item>
+    </plurals>
+    <string name="toast_cant_open">Couldn\'t open %s</string>
+    <string name="toast_cant_open_info">Couldn\'t open app info</string>
+    <string name="toast_cant_uninstall">Couldn\'t uninstall %s</string>
+    <string name="toast_shortcut_gone">That shortcut isn\'t available any more</string>
 </resources>

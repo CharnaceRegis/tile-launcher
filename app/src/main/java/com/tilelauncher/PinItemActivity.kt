@@ -1,5 +1,6 @@
 package com.tilelauncher
 
+import androidx.compose.ui.res.stringResource
 import android.appwidget.AppWidgetManager
 import android.content.pm.LauncherApps
 import android.os.Bundle
@@ -143,7 +144,7 @@ private fun ConfirmPin(label: String, icon: ImageBitmap?, accent: Color, onAdd: 
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Text("pin to start", fontSize = 30.sp, fontWeight = FontWeight.Light)
+            Text(stringResource(R.string.pin_to_start), fontSize = 30.sp, fontWeight = FontWeight.Light)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(72.dp).background(accent)) {
                     icon?.let { Image(it, null, Modifier.align(Alignment.Center).size(44.dp)) }
@@ -152,8 +153,8 @@ private fun ConfirmPin(label: String, icon: ImageBitmap?, accent: Color, onAdd: 
                 Text(label, fontSize = 22.sp, color = OnTile)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MetroButton("pin", onAdd, filled = true)
-                MetroButton("cancel", onCancel)
+                MetroButton(stringResource(R.string.pin), onAdd, filled = true)
+                MetroButton(stringResource(R.string.cancel), onCancel)
             }
             Spacer(Modifier.size(12.dp))
         }

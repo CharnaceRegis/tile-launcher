@@ -1,5 +1,6 @@
 package com.tilelauncher
 
+import com.tilelauncher.R
 import android.app.Application
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
@@ -273,7 +274,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 }.isSuccess
             }
             if (ok) updateSettings { it.copy(backgroundVersion = System.currentTimeMillis()) }
-            else toast("Couldn't use that picture")
+            else toast(app.getString(R.string.toast_bad_picture))
         }
     }
 
@@ -312,7 +313,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             val ok = withContext(Dispatchers.IO) {
                 runCatching { app.contentResolver.openOutputStream(uri)!!.use { it.write(json.toString(2).encodeToByteArray()) } }.isSuccess
             }
-            toast(if (ok) "Layout exported" else "Export failed")
+            toast(app.getString(if (ok) R.string.toast_exported else R.string.toast_export_failed))
         }
     }
 
@@ -325,14 +326,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 }.getOrNull()?.takeIf { (tiles, _) -> tiles.isNotEmpty() }
             }
             if (parsed == null) {
-                toast("That file isn't a Tile Launcher backup")
+                toast(app.getString(R.string.toast_not_backup))
                 return@launch
             }
             val (imported, settingsJson) = parsed
             tiles.value.orEmpty().mapNotNull { it.widgetId }.forEach { widgetHost.deleteAppWidgetId(it) }
             layout.set(imported)
             settingsJson?.let { o -> updateSettings { SettingsRepository.fromJson(o, it) } }
-            toast("Layout imported")
+            toast(app.getString(R.string.toast_imported))
         }
     }
 
@@ -345,12 +346,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 runCatching { NovaImport.parse(app.contentResolver.openInputStream(uri)!!.use { readBackup(it) }) }.getOrNull()
             }?.let { novaTiles(it, serial, installed) }?.takeIf { it.isNotEmpty() }
             if (imported == null) {
-                toast("That file isn't a Nova backup")
+                toast(app.getString(R.string.toast_not_nova))
                 return@launch
             }
             tiles.value.orEmpty().mapNotNull { it.widgetId }.forEach { widgetHost.deleteAppWidgetId(it) }
             layout.set(imported)
-            toast("Imported ${imported.count { it.kind == TileKind.APP }} apps from Nova")
+            val count = imported.count { it.kind == TileKind.APP }
+            toast(app.resources.getQuantityString(R.plurals.toast_nova_imported, count, count))
         }
     }
 

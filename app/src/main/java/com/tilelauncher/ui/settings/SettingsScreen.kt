@@ -1,5 +1,7 @@
 package com.tilelauncher.ui.settings
 
+import com.tilelauncher.R
+import androidx.compose.ui.res.stringResource
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
@@ -53,9 +55,10 @@ import com.tilelauncher.data.ThemeMode
 import com.tilelauncher.ui.theme.Accents
 import com.tilelauncher.ui.theme.LocalMetro
 import com.tilelauncher.ui.theme.SemiLight
+import java.util.Locale
 import kotlinx.coroutines.launch
 
-private val PAGES = listOf("theme", "start", "tiles", "backup")
+private val PAGES = listOf(R.string.page_theme, R.string.page_start, R.string.page_tiles, R.string.page_backup)
 
 /** WP-style pivot: big lowercase headers that slide with the pages. */
 @Composable
@@ -77,7 +80,7 @@ fun SettingsScreen(
     Column(Modifier.fillMaxSize().background(metro.background)) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         Text(
-            "TILE LAUNCHER",
+            stringResource(R.string.app_name).uppercase(Locale.ROOT),
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(start = 18.dp, top = 14.dp),
@@ -87,7 +90,7 @@ fun SettingsScreen(
         Row(Modifier.horizontalScroll(rememberScrollState(), enabled = false)) {
             PAGES.indices.map { (pager.currentPage + it) % PAGES.size }.forEach { i ->
                 Text(
-                    PAGES[i],
+                    stringResource(PAGES[i]),
                     fontSize = 52.sp,
                     fontWeight = FontWeight.Light,
                     color = if (i == pager.currentPage) metro.foreground else metro.subtle.copy(alpha = 0.6f),
@@ -107,10 +110,10 @@ fun SettingsScreen(
             ) {
                 Spacer(Modifier.height(4.dp))
                 when (PAGES[page]) {
-                    "theme" -> ThemePage(settings, onUpdate)
-                    "start" -> StartPage(settings, onUpdate, resumeCount, onPickBackground, onClearBackground)
-                    "tiles" -> TilesPage(settings, onUpdate, iconPacks)
-                    "backup" -> BackupPage(onExport, onImport, onImportNova)
+                    R.string.page_theme -> ThemePage(settings, onUpdate)
+                    R.string.page_start -> StartPage(settings, onUpdate, resumeCount, onPickBackground, onClearBackground)
+                    R.string.page_tiles -> TilesPage(settings, onUpdate, iconPacks)
+                    R.string.page_backup -> BackupPage(onExport, onImport, onImportNova)
                 }
                 Spacer(Modifier.padding(bottom = 24.dp).windowInsetsBottomHeight(WindowInsets.navigationBars))
             }
@@ -118,13 +121,20 @@ fun SettingsScreen(
     }
 }
 
+private val ThemeMode.label
+    get() = when (this) {
+        ThemeMode.DARK -> R.string.theme_dark
+        ThemeMode.LIGHT -> R.string.theme_light
+        ThemeMode.SYSTEM -> R.string.theme_system
+    }
+
 @Composable
 private fun ThemePage(settings: LauncherSettings, onUpdate: ((LauncherSettings) -> LauncherSettings) -> Unit) {
-    Section("background")
+    Section(stringResource(R.string.section_background))
     ThemeMode.entries.forEach { mode ->
-        Choice(mode.name.lowercase(), settings.theme == mode) { onUpdate { it.copy(theme = mode) } }
+        Choice(stringResource(mode.label), settings.theme == mode) { onUpdate { it.copy(theme = mode) } }
     }
-    Section("accent color")
+    Section(stringResource(R.string.section_accent))
     Accents.all.chunked(5).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { (name, color) ->
@@ -137,7 +147,7 @@ private fun ThemePage(settings: LauncherSettings, onUpdate: ((LauncherSettings) 
                         .then(if (selected) Modifier.border(3.dp, LocalMetro.current.foreground) else Modifier)
                         .clickable { onUpdate { it.copy(accent = color.toArgb()) } },
                 ) {
-                    Text(name, color = Color.White, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomStart).padding(4.dp))
+                    Text(stringResource(name), color = Color.White, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomStart).padding(4.dp))
                 }
             }
         }
@@ -153,29 +163,29 @@ private fun StartPage(
     onClearBackground: () -> Unit,
 ) {
     DefaultHomeRow(resumeCount)
-    Section("start background")
-    Text("A picture that shows through your tiles.", color = LocalMetro.current.subtle, fontSize = 15.sp)
+    Section(stringResource(R.string.section_start_background))
+    Text(stringResource(R.string.start_background_hint), color = LocalMetro.current.subtle, fontSize = 15.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        MetroButton("choose", onPickBackground)
-        if (settings.backgroundVersion != 0L) MetroButton("remove", onClearBackground)
+        MetroButton(stringResource(R.string.choose), onPickBackground)
+        if (settings.backgroundVersion != 0L) MetroButton(stringResource(R.string.remove), onClearBackground)
     }
     if (settings.backgroundVersion != 0L) {
-        Toggle("parallax", "background drifts as you scroll", settings.parallax) { on -> onUpdate { it.copy(parallax = on) } }
+        Toggle(stringResource(R.string.parallax), stringResource(R.string.parallax_detail), settings.parallax) { on -> onUpdate { it.copy(parallax = on) } }
     }
 }
 
 @Composable
 private fun TilesPage(settings: LauncherSettings, onUpdate: ((LauncherSettings) -> LauncherSettings) -> Unit, iconPacks: List<IconPackInfo>) {
-    Section("icon style")
-    Choice("glyph (white, where the app provides one)", settings.iconStyle == IconStyle.GLYPH) { onUpdate { it.copy(iconStyle = IconStyle.GLYPH) } }
-    Choice("full color", settings.iconStyle == IconStyle.COLOR) { onUpdate { it.copy(iconStyle = IconStyle.COLOR) } }
-    Section("icon pack")
-    Choice("none", settings.iconPack == null) { onUpdate { it.copy(iconPack = null) } }
+    Section(stringResource(R.string.section_icon_style))
+    Choice(stringResource(R.string.icon_style_glyph), settings.iconStyle == IconStyle.GLYPH) { onUpdate { it.copy(iconStyle = IconStyle.GLYPH) } }
+    Choice(stringResource(R.string.icon_style_color), settings.iconStyle == IconStyle.COLOR) { onUpdate { it.copy(iconStyle = IconStyle.COLOR) } }
+    Section(stringResource(R.string.section_icon_pack))
+    Choice(stringResource(R.string.icon_pack_none), settings.iconPack == null) { onUpdate { it.copy(iconPack = null) } }
     iconPacks.forEach { pack ->
         Choice(pack.label, settings.iconPack == pack.packageName) { onUpdate { it.copy(iconPack = pack.packageName) } }
     }
     if (iconPacks.isEmpty()) {
-        Text("Install an icon pack (ADW/Nova format) to use it here.", color = LocalMetro.current.subtle, fontSize = 15.sp)
+        Text(stringResource(R.string.icon_pack_hint), color = LocalMetro.current.subtle, fontSize = 15.sp)
     }
 }
 
@@ -185,7 +195,7 @@ private fun DefaultHomeRow(resumeCount: Int) {
     val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
     // resumeCount is read so the state refreshes after returning from system settings.
     val isDefault = remember(resumeCount) { isDefaultHome(context) }
-    PermissionRow("default home screen", "open Tile Launcher with the home button", isDefault) {
+    PermissionRow(stringResource(R.string.default_home), stringResource(R.string.default_home_why), isDefault) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val rm = context.getSystemService(RoleManager::class.java)
             roleRequest.launch(rm.createRequestRoleIntent(RoleManager.ROLE_HOME))
@@ -206,20 +216,20 @@ private fun isDefaultHome(context: Context): Boolean {
 @Composable
 private fun BackupPage(onExport: () -> Unit, onImport: () -> Unit, onImportNova: () -> Unit) {
     Text(
-        "Save your tiles, folders and theme to a file, or restore them from one. Your layout is also included in Android's automatic backup.",
+        stringResource(R.string.backup_hint),
         color = LocalMetro.current.subtle,
         fontSize = 15.sp,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        MetroButton("export", onExport)
-        MetroButton("import", onImport)
+        MetroButton(stringResource(R.string.export), onExport)
+        MetroButton(stringResource(R.string.import_backup), onImport)
     }
     Text(
-        "Import your home screen from Nova Launcher. This replaces your tiles.",
+        stringResource(R.string.nova_hint),
         color = LocalMetro.current.subtle,
         fontSize = 15.sp,
     )
-    MetroButton("import from nova", onImportNova)
+    MetroButton(stringResource(R.string.import_nova), onImportNova)
 }
 
 // --- Controls ---
@@ -249,7 +259,7 @@ private fun Toggle(label: String, detail: String?, checked: Boolean, onChange: (
         Text(label, fontSize = 20.sp, fontWeight = SemiLight)
         detail?.let { Text(it, fontSize = 14.sp, color = metro.subtle) }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-            Text(if (checked) "On" else "Off", fontSize = 22.sp, fontWeight = SemiLight, modifier = Modifier.weight(1f))
+            Text(if (checked) stringResource(R.string.toggle_on) else stringResource(R.string.toggle_off), fontSize = 22.sp, fontWeight = SemiLight, modifier = Modifier.weight(1f))
             Box(Modifier.size(width = 60.dp, height = 26.dp).border(2.dp, metro.foreground).padding(4.dp)) {
                 if (checked) Box(Modifier.fillMaxSize().background(metro.accent))
                 Box(
@@ -288,6 +298,6 @@ private fun PermissionRow(title: String, why: String, granted: Boolean, onGrant:
             Text(why, fontSize = 14.sp, color = metro.subtle)
         }
         Spacer(Modifier.width(12.dp))
-        if (granted) Text("on", fontSize = 17.sp, color = metro.accent) else MetroButton("turn on", onGrant)
+        if (granted) Text(stringResource(R.string.granted_on), fontSize = 17.sp, color = metro.accent) else MetroButton(stringResource(R.string.turn_on), onGrant)
     }
 }
