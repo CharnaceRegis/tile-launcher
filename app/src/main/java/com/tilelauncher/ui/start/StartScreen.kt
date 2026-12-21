@@ -635,9 +635,10 @@ private fun FolderOverlay(
     val topInset = WindowInsets.statusBars.getTop(density)
     val bottomInset = WindowInsets.navigationBars.getBottom(density)
     // Les enfants sont rangés en flux, sur la même grille que l'accueil.
-    // La taille enregistrée des enfants ne sert pas ici : elle leur revient à la sortie du dossier.
-    val childSize = folder.tile.size.folderChild
-    val geometry = remember(folder.children, childSize, cellPx) {
+    // Toujours en 2x2, trois par ligne. La taille enregistrée des enfants ne sert pas ici : elle
+    // leur revient à la sortie du dossier.
+    val childSize = TileSize.MEDIUM
+    val geometry = remember(folder.children, cellPx) {
         val packing = packTiles(folder.children.map { childSize })
         computeGeometry(folder.children.mapIndexed { i, child -> child.tile.copy(size = childSize, col = packing.placements[i].col, row = packing.placements[i].row) }, cellPx, gapPx)
     }
