@@ -223,6 +223,9 @@ private fun LauncherRoot(
         val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let(viewModel::importLayout)
         }
+        val importNova = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            uri?.let(viewModel::importNova)
+        }
         val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
 
         // Home while already home: close overlays, then the app list, then scroll Start to the top.
@@ -359,6 +362,7 @@ private fun LauncherRoot(
                     onClearBackground = viewModel::clearBackground,
                     onExport = { exportFile.launch("tile-launcher-layout.json") },
                     onImport = { importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                    onImportNova = { importNova.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                 )
             }
 

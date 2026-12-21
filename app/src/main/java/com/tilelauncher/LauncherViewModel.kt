@@ -8,8 +8,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Rect
+import android.content.ComponentName
 import android.net.Uri
 import android.os.Build
+import android.os.Process
+import android.os.UserManager
 import android.widget.Toast
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -28,6 +31,8 @@ import com.tilelauncher.data.IconPackInfo
 import com.tilelauncher.data.LauncherSettings
 import com.tilelauncher.data.LayoutOps
 import com.tilelauncher.data.LayoutStore
+import com.tilelauncher.data.NovaImport
+import com.tilelauncher.data.NovaItem
 import com.tilelauncher.data.SettingsRepository
 import com.tilelauncher.data.StartItem
 import com.tilelauncher.data.Tile
@@ -328,6 +333,50 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             settingsJson?.let { o -> updateSettings { SettingsRepository.fromJson(o, it) } }
             toast("Layout imported")
         }
+    }
+
+    /** Remplace l'accueil par l'export Nova choisi : tuiles 1x1 aux positions de Nova. Le thème ne bouge pas. */
+    fun importNova(uri: Uri) {
+        viewModelScope.launch {
+            val installed = apps.value.mapTo(HashSet()) { it.key }
+            val serial = app.getSystemService(UserManager::class.java).getSerialNumberForUser(Process.myUserHandle())
+            val imported = withContext(Dispatchers.IO) {
+                runCatching { NovaImport.parse(app.contentResolver.openInputStream(uri)!!.use { readBackup(it) }) }.getOrNull()
+            }?.let { novaTiles(it, serial, installed) }?.takeIf { it.isNotEmpty() }
+            if (imported == null) {
+                toast("That file isn't a Nova backup")
+                return@launch
+            }
+            tiles.value.orEmpty().mapNotNull { it.widgetId }.forEach { widgetHost.deleteAppWidgetId(it) }
+            layout.set(imported)
+            toast("Imported ${imported.count { it.kind == TileKind.APP }} apps from Nova")
+        }
+    }
+
+    /**
+     * Seules les applis installées dans le profil principal deviennent des tuiles. `repair` retire
+     * les dossiers vides, réduit à une tuile simple un dossier d'une seule appli, et sépare les chevauchements.
+     */
+    private fun novaTiles(items: List<NovaItem>, serial: Long, installed: Set<AppKey>): List<Tile> {
+        // Sur Android, un composant JSON null arrive en "null" : unflattenFromString le rejette.
+        fun key(a: NovaItem.App) =
+            ComponentName.unflattenFromString(a.component)?.let { AppKey(it, serial) }?.takeIf { it in installed }
+        val out = ArrayList<Tile>()
+        var nextId = 1L
+        for (item in items) {
+            when (item) {
+                is NovaItem.App -> key(item)?.let {
+                    out += Tile(id = nextId++, size = TileSize.SMALL, app = it, col = item.col, row = item.row)
+                }
+                is NovaItem.Folder -> {
+                    val folderId = nextId++
+                    out += Tile(id = folderId, kind = TileKind.FOLDER, size = TileSize.SMALL, title = item.title, col = item.col, row = item.row)
+                    item.apps.mapNotNull(::key).forEach { out += Tile(id = nextId++, size = TileSize.SMALL, app = it, parentId = folderId) }
+                }
+            }
+        }
+        // Un dossier coupé de ses enfants par la limite est vide : repair le retire.
+        return LayoutOps.repair(out.take(LayoutOps.MAX_TILES))
     }
 
     /** Le fichier vient du sélecteur : sa taille est bornée avant de le charger en mémoire. */

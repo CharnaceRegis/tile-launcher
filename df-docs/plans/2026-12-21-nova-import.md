@@ -86,11 +86,11 @@ tuiles SMALL (1x1) aux positions de Nova, dossiers compris.
   n'est trouvée.
 
 **Acceptance criteria** :
-- [ ] Le bouton « import from nova » apparaît dans réglages › backup et ouvre le sélecteur de fichiers → rendu
-- [ ] Après import de la sauvegarde de test, l'accueil montre les tuiles 1x1 aux positions Nova, avec les dossiers et leurs enfants → rendu
-- [ ] Un fichier qui n'est pas un export Nova (par exemple une sauvegarde tile-launcher) affiche le toast d'erreur, et la disposition ne change pas → rendu
-- [ ] Une appli Nova absente de l'appareil ne crée aucune tuile → rendu
-- [ ] La disposition importée survit au redémarrage du launcher (`am force-stop`) → rendu
+- [x] Le bouton « import from nova » apparaît dans réglages › backup et ouvre le sélecteur de fichiers → rendu
+- [x] Après import de la sauvegarde de test, l'accueil montre les tuiles 1x1 aux positions Nova, avec les dossiers et leurs enfants → rendu
+- [x] Un fichier qui n'est pas un export Nova (par exemple une sauvegarde tile-launcher) affiche le toast d'erreur, et la disposition ne change pas → rendu
+- [x] Une appli Nova absente de l'appareil ne crée aucune tuile → rendu
+- [x] La disposition importée survit au redémarrage du launcher (`am force-stop`) → rendu
 
 **Done quand** : `./gradlew testDebugUnitTest assembleDebug` est vert et les
 captures de rendu sont faites sur l'émulateur.

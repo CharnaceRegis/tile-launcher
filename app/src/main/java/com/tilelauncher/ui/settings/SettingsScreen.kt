@@ -73,6 +73,7 @@ fun SettingsScreen(
     onClearBackground: () -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit,
+    onImportNova: () -> Unit,
 ) {
     val metro = LocalMetro.current
     val scope = rememberCoroutineScope()
@@ -118,7 +119,7 @@ fun SettingsScreen(
                     "theme" -> ThemePage(settings, onUpdate)
                     "start" -> StartPage(settings, onUpdate, resumeCount, onPickBackground, onClearBackground)
                     "tiles" -> TilesPage(settings, onUpdate, iconPacks)
-                    "backup" -> BackupPage(onExport, onImport)
+                    "backup" -> BackupPage(onExport, onImport, onImportNova)
                 }
                 Spacer(Modifier.padding(bottom = 24.dp).windowInsetsBottomHeight(WindowInsets.navigationBars))
             }
@@ -212,7 +213,7 @@ private fun isDefaultHome(context: Context): Boolean {
 }
 
 @Composable
-private fun BackupPage(onExport: () -> Unit, onImport: () -> Unit) {
+private fun BackupPage(onExport: () -> Unit, onImport: () -> Unit, onImportNova: () -> Unit) {
     Text(
         "Save your tiles, folders and theme to a file, or restore them from one. Your layout is also included in Android's automatic backup.",
         color = LocalMetro.current.subtle,
@@ -222,6 +223,12 @@ private fun BackupPage(onExport: () -> Unit, onImport: () -> Unit) {
         MetroButton("export", onExport)
         MetroButton("import", onImport)
     }
+    Text(
+        "Import your home screen from Nova Launcher. This replaces your tiles.",
+        color = LocalMetro.current.subtle,
+        fontSize = 15.sp,
+    )
+    MetroButton("import from nova", onImportNova)
 }
 
 // --- Controls ---
