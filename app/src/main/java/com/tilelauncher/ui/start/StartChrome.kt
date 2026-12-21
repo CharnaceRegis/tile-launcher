@@ -157,11 +157,23 @@ fun SizePicker(expanded: Boolean, current: TileSize, sizes: List<TileSize>, onPi
     }
 }
 
-/** Couleur d'une tuile : celle par défaut (null), ou une des couleurs d'accent. */
+/**
+ * Couleur d'une tuile : celle par défaut (null), ou une des couleurs d'accent.
+ * [onChangeIcon] et [onResetIcon] à null : l'entrée n'apparaît pas.
+ */
 @Composable
-fun StylePicker(expanded: Boolean, current: Int?, onPick: (Int?) -> Unit, onDismiss: () -> Unit) {
+fun StylePicker(
+    expanded: Boolean,
+    current: Int?,
+    onPick: (Int?) -> Unit,
+    onChangeIcon: (() -> Unit)?,
+    onResetIcon: (() -> Unit)?,
+    onDismiss: () -> Unit,
+) {
     val metro = LocalMetro.current
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RectangleShape, containerColor = metro.chrome) {
+        onChangeIcon?.let { DropdownMenuItem(text = { Text(stringResource(R.string.change_icon)) }, onClick = it) }
+        onResetIcon?.let { DropdownMenuItem(text = { Text(stringResource(R.string.original_icon)) }, onClick = it) }
         DropdownMenuItem(text = { Text(stringResource(R.string.default_color)) }, onClick = { onPick(null) })
         Accents.all.chunked(5).forEach { row ->
             Row(Modifier.padding(horizontal = 10.dp)) {

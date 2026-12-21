@@ -318,6 +318,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         updateSettings { it.copy(backgroundVersion = 0) }
     }
 
+    /** Remplace l'icône d'une appli par l'image choisie ; image illisible : l'icône actuelle reste. */
+    fun setAppIcon(key: AppKey, uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                // [decode] rend jusqu'au double de la taille demandée.
+                val picture = withContext(Dispatchers.IO) { decode(uri, iconLoader.sizePx / 2) }
+                iconLoader.setCustom(key, picture)
+            }.onFailure { toast(app.getString(R.string.toast_bad_picture)) }
+        }
+    }
+
+    fun clearAppIcon(key: AppKey) = iconLoader.clearCustom(key)
+
     private fun decode(uri: Uri, targetMax: Int): Bitmap =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(app.contentResolver, uri)) { decoder, info, _ ->

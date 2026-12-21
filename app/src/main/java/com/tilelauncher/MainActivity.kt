@@ -4,6 +4,7 @@ import android.app.role.RoleManager
 import android.app.ActivityOptions
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Rect
@@ -34,6 +35,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
@@ -72,6 +75,11 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 private const val PAGE_START = 0
 private const val PAGE_APPS = 1
 private const val REQUEST_CONFIGURE_WIDGET = 41
+
+private val AppKeySaver = listSaver<AppKey?, Any>(
+    save = { key -> key?.let { listOf(it.component, it.userSerial) }.orEmpty() },
+    restore = { AppKey(it[0] as ComponentName, it[1] as Long) },
+)
 
 class MainActivity : ComponentActivity() {
 
@@ -236,6 +244,12 @@ private fun LauncherRoot(
         val pickBackground = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             uri?.let(viewModel::setBackground)
         }
+        // Sauvegardée : l'activité peut être recréée pendant que le sélecteur d'images est ouvert.
+        var iconTarget by rememberSaveable(stateSaver = AppKeySaver) { mutableStateOf<AppKey?>(null) }
+        val pickIcon = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            val key = iconTarget
+            if (uri != null && key != null) viewModel.setAppIcon(key, uri)
+        }
         val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
             uri?.let(viewModel::exportLayout)
         }
@@ -358,6 +372,11 @@ private fun LauncherRoot(
                 override fun removeFromFolder(childId: Long) = viewModel.removeFromFolder(childId)
                 override fun rename(tileId: Long, title: String) = viewModel.rename(tileId, title)
                 override fun setColor(tileId: Long, color: Int?) = viewModel.setTileColor(tileId, color)
+                override fun changeIcon(key: AppKey) {
+                    iconTarget = key
+                    pickIcon.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }
+                override fun resetIcon(key: AppKey) = viewModel.clearAppIcon(key)
                 override fun openAppList() {
                     scope.launch { pager.animateScrollToPage(PAGE_APPS) }
                 }

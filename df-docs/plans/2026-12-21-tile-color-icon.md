@@ -69,11 +69,11 @@ Branche : `feat/tile-color-icon`, partant de `feat/folder-child-size` (rien n'es
 - Image illisible : message existant (`toast_bad_picture`), icône actuelle gardée.
 
 **Acceptance criteria** :
-- [ ] L'icône choisie apparaît sur l'accueil, dans un dossier, dans le dock et dans la liste d'applis, et reste après redémarrage → rendu
-- [ ] « Icône d'origine » rend l'icône de base partout et disparaît du menu → rendu
-- [ ] Un PNG transparent non carré n'est ni déformé ni posé sur un fond → rendu
-- [ ] Un fichier image corrompu laisse l'icône actuelle et affiche le message → rendu
-- [ ] Supprimer l'image de la galerie ne change rien → rendu
+- [x] L'icône choisie apparaît sur l'accueil, dans un dossier, dans le dock et dans la liste d'applis, et reste après redémarrage → rendu
+- [x] « Icône d'origine » rend l'icône de base partout et disparaît du menu → rendu
+- [x] Un PNG transparent non carré n'est ni déformé ni posé sur un fond → rendu
+- [x] Un fichier image corrompu laisse l'icône actuelle et affiche le message → rendu
+- [x] Supprimer l'image de la galerie ne change rien → rendu
 
 **Done quand** (chaque phase) : `./gradlew testDebugUnitTest lintDebug` vert, rendu vérifié sur l'émulateur, commit.
 

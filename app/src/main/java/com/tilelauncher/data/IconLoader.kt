@@ -2,7 +2,10 @@ package com.tilelauncher.data
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -16,12 +19,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import java.io.File
+import kotlin.math.max
 
 /**
  * Renders app icons for tiles. Sources, in order:
- * 1. the selected icon pack,
- * 2. the adaptive icon's themed monochrome layer (API 33+), kept as an alpha mask tinted white on screen, unless the style is COLOR,
- * 3. the full-color icon.
+ * 1. the picture the user chose for this app,
+ * 2. the selected icon pack,
+ * 3. the adaptive icon's themed monochrome layer (API 33+), kept as an alpha mask tinted white on screen, unless the style is COLOR,
+ * 4. the full-color icon.
  */
 class IconLoader(private val context: Context) {
 
@@ -29,14 +35,15 @@ class IconLoader(private val context: Context) {
      * [glyph] icons are designed to sit directly on the accent and are drawn larger.
      * [tint] must be passed to `Image(colorFilter = …)`: a monochrome glyph is an ALPHA_8 mask,
      * which draws black without it.
+     * [custom] icons are pictures the user chose.
      */
-    class TileIcon(val bitmap: ImageBitmap, val glyph: Boolean, val tint: ColorFilter? = null)
+    class TileIcon(val bitmap: ImageBitmap, val glyph: Boolean, val tint: ColorFilter? = null, val custom: Boolean = false)
 
     // Borné en octets, pas en entrées : une icône couleur pèse 4 fois un glyphe ALPHA_8.
     private val cache = object : LruCache<AppKey, TileIcon>(CACHE_BYTES) {
         override fun sizeOf(key: AppKey, value: TileIcon) = value.bitmap.asAndroidBitmap().allocationByteCount
     }
-    private val sizePx = (96 * context.resources.displayMetrics.density).toInt()
+    val sizePx = (96 * context.resources.displayMetrics.density).toInt()
     private val densityDpi = context.resources.displayMetrics.densityDpi
 
     @Volatile private var style = IconStyle.GLYPH
@@ -67,11 +74,41 @@ class IconLoader(private val context: Context) {
         _version.value++
     }
 
+    /** Remplace l'icône de l'appli par [picture], entière et centrée sur un carré transparent. */
+    suspend fun setCustom(key: AppKey, picture: Bitmap) {
+        withContext(Dispatchers.IO) {
+            val file = customFile(key)
+            file.parentFile?.mkdirs()
+            // Écrite à côté puis renommée : une écriture interrompue ne perd pas l'icône précédente.
+            val partial = File(file.path + ".tmp")
+            partial.outputStream().use { check(fitSquare(picture).compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            check(partial.renameTo(file))
+        }
+        reload(key)
+    }
+
+    fun clearCustom(key: AppKey) {
+        customFile(key).delete()
+        reload(key)
+    }
+
+    private fun reload(key: AppKey) {
+        cache.remove(key)
+        _version.value++
+    }
+
+    // Le « - » est interdit dans un nom de paquet ou de classe : deux applis n'ont jamais le même fichier.
+    private fun customFile(key: AppKey) =
+        File(context.filesDir, "icons/${key.userSerial}-${key.component.packageName}-${key.component.className}.png")
+
     fun cached(app: AppEntry): TileIcon? = cache.get(app.key)
 
     suspend fun load(app: AppEntry): TileIcon = cache.get(app.key) ?: withContext(Dispatchers.IO) {
-        val fromPack = pack?.drawableFor(app.key.component, densityDpi)
-        val icon = if (fromPack != null) {
+        val chosen = customFile(app.key).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
+        val fromPack = if (chosen == null) pack?.drawableFor(app.key.component, densityDpi) else null
+        val icon = if (chosen != null) {
+            TileIcon(chosen.asImageBitmap(), glyph = false, custom = true)
+        } else if (fromPack != null) {
             TileIcon(renderFull(fromPack), glyph = true)
         } else {
             val drawable = app.info.getIcon(densityDpi)
@@ -105,6 +142,15 @@ class IconLoader(private val context: Context) {
         drawable.setBounds(0, 0, sizePx, sizePx)
         drawable.draw(Canvas(bitmap))
         return bitmap.asImageBitmap()
+    }
+
+    private fun fitSquare(source: Bitmap): Bitmap {
+        val scale = sizePx.toFloat() / max(source.width, source.height)
+        val left = (sizePx - source.width * scale) / 2
+        val top = (sizePx - source.height * scale) / 2
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        Canvas(bitmap).drawBitmap(source, null, RectF(left, top, sizePx - left, sizePx - top), Paint(Paint.FILTER_BITMAP_FLAG))
+        return bitmap
     }
 
     private companion object {

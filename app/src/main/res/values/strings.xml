@@ -22,6 +22,8 @@
     <string name="tile_size">%1$d by %2$d</string>
     <string name="customize">customize</string>
     <string name="default_color">default color</string>
+    <string name="change_icon">change icon…</string>
+    <string name="original_icon">original icon</string>
 
     <!-- Liste d'applis -->
     <string name="search">search</string>

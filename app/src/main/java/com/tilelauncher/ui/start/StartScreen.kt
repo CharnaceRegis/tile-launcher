@@ -137,6 +137,8 @@ interface StartActions {
     fun rename(tileId: Long, title: String)
     /** [color] en ARGB, null pour la couleur par défaut. */
     fun setColor(tileId: Long, color: Int?)
+    fun changeIcon(key: AppKey)
+    fun resetIcon(key: AppKey)
     fun openAppList()
     fun unpinFromDock(key: AppKey)
     fun moveInDock(from: Int, to: Int)
@@ -397,15 +399,7 @@ fun StartScreen(
                     if (selected !is StartItem.Widget) {
                         Box(Modifier.offset { at(selectedRect.left, selectedRect.top) }.zIndex(3f)) {
                             EditButton(EditGlyph.STYLE, onClick = { styleMenuOpen = true })
-                            StylePicker(
-                                expanded = styleMenuOpen,
-                                current = selected.tile.color,
-                                onPick = {
-                                    styleMenuOpen = false
-                                    actions.setColor(selected.tile.id, it)
-                                },
-                                onDismiss = { styleMenuOpen = false },
-                            )
+                            TileStylePicker(selected, styleMenuOpen, env.iconLoader, actions, onDismiss = { styleMenuOpen = false })
                         }
                     }
                     // Une appli sans raccourci n'a rien à mettre dans ce menu : pas de bouton.
@@ -713,19 +707,39 @@ private fun FolderOverlay(
                                     actions.unpin(child.tile.id)
                                 })
                             }
-                            StylePicker(
-                                expanded = styleOpen,
-                                current = child.tile.color,
-                                onPick = {
-                                    styleOpen = false
-                                    actions.setColor(child.tile.id, it)
-                                },
-                                onDismiss = { styleOpen = false },
-                            )
+                            TileStylePicker(child, styleOpen, env.iconLoader, actions, onDismiss = { styleOpen = false })
                         }
                     }
                 }
             }
         }
     }
+}
+
+/** [StylePicker] branché sur une tuile ; seule une appli peut changer d'icône. */
+@Composable
+private fun TileStylePicker(item: StartItem, expanded: Boolean, iconLoader: IconLoader, actions: StartActions, onDismiss: () -> Unit) {
+    val app = (item as? StartItem.App)?.app
+    val customIcon = app != null && rememberTileIcon(app, iconLoader)?.custom == true
+    StylePicker(
+        expanded = expanded,
+        current = item.tile.color,
+        onPick = {
+            onDismiss()
+            actions.setColor(item.tile.id, it)
+        },
+        onChangeIcon = app?.let {
+            {
+                onDismiss()
+                actions.changeIcon(it.key)
+            }
+        },
+        onResetIcon = app?.takeIf { customIcon }?.let {
+            {
+                onDismiss()
+                actions.resetIcon(it.key)
+            }
+        },
+        onDismiss = onDismiss,
+    )
 }
