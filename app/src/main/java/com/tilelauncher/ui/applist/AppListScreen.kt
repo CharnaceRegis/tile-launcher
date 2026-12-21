@@ -104,6 +104,7 @@ private sealed interface ListRow {
 fun AppListScreen(
     apps: List<AppEntry>,
     pinned: Set<AppKey>,
+    docked: Set<AppKey>,
     query: String,
     onQueryChange: (String) -> Unit,
     listState: LazyListState,
@@ -113,6 +114,7 @@ fun AppListScreen(
     /** [sourceBounds] is the row's icon square in window coordinates, for the open animation. */
     onLaunch: (app: AppEntry, sourceBounds: Rect?) -> Unit,
     onPin: (AppEntry) -> Unit,
+    onPinToDock: (AppEntry) -> Unit,
     onAppInfo: (AppEntry) -> Unit,
     onUninstall: (AppEntry) -> Unit,
     onOpenSettings: () -> Unit,
@@ -177,9 +179,11 @@ fun AppListScreen(
                             is ListRow.App -> AppRow(
                                 app = row.app,
                                 isPinned = row.app.key in pinned,
+                                isDocked = row.app.key in docked,
                                 iconLoader = iconLoader,
                                 onLaunch = onLaunch,
                                 onPin = onPin,
+                                onPinToDock = onPinToDock,
                                 onAppInfo = onAppInfo,
                                 onUninstall = onUninstall,
                                 shortcutMenu = shortcutMenu,
@@ -272,9 +276,11 @@ private fun LetterTile(letter: Char, onClick: () -> Unit, modifier: Modifier = M
 private fun AppRow(
     app: AppEntry,
     isPinned: Boolean,
+    isDocked: Boolean,
     iconLoader: IconLoader,
     onLaunch: (AppEntry, Rect?) -> Unit,
     onPin: (AppEntry) -> Unit,
+    onPinToDock: (AppEntry) -> Unit,
     onAppInfo: (AppEntry) -> Unit,
     onUninstall: (AppEntry) -> Unit,
     shortcutMenu: ShortcutMenuActions,
@@ -321,6 +327,9 @@ private fun AppRow(
             if (menuOpen) ShortcutMenuItems(app, shortcutMenu, onDone = { menuOpen = false })
             if (!isPinned) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.pin_to_start)) }, onClick = { menuOpen = false; onPin(app) })
+            }
+            if (!isDocked) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.pin_to_dock)) }, onClick = { menuOpen = false; onPinToDock(app) })
             }
             DropdownMenuItem(text = { Text(stringResource(R.string.app_info)) }, onClick = { menuOpen = false; onAppInfo(app) })
             DropdownMenuItem(text = { Text(stringResource(R.string.uninstall)) }, onClick = { menuOpen = false; onUninstall(app) })

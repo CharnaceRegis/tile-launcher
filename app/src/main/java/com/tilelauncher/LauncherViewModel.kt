@@ -27,6 +27,8 @@ import com.tilelauncher.data.ShortcutRef
 import com.tilelauncher.data.Shortcuts
 import com.tilelauncher.data.AppRepository
 import com.tilelauncher.data.DefaultLayout
+import com.tilelauncher.data.DockOps
+import com.tilelauncher.data.DockStore
 import com.tilelauncher.data.IconLoader
 import com.tilelauncher.data.IconPack
 import com.tilelauncher.data.IconPackInfo
@@ -67,6 +69,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val layout = application.launcherApp.layout
     private val settingsRepository = SettingsRepository(application)
     private val shortcuts = Shortcuts(application)
+    private val dockStore = DockStore(application)
 
     val iconLoader = IconLoader(application)
     private val repository = AppRepository(application, viewModelScope, iconLoader::forget)
@@ -89,6 +92,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val pinnedKeys: StateFlow<Set<AppKey>> = tiles.filterNotNull()
         .map { list -> list.mapNotNullTo(HashSet()) { it.app } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    private val _dock = MutableStateFlow(dockStore.load())
+    /** Les [DockOps.SLOTS] cases du dock ; une appli désinstallée garde sa case jusqu'à ce qu'on la retire. */
+    val dock: StateFlow<List<AppKey?>> = _dock
 
     private val backgroundFile = File(application.filesDir, "start_background.jpg")
 
@@ -212,6 +219,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    // --- Dock ---
+
+    fun pinToDock(app: AppEntry) {
+        val next = DockOps.pin(_dock.value, app.key) ?: return toast(this.app.getString(R.string.toast_dock_full))
+        setDock(next)
+    }
+
+    private fun setDock(dock: List<AppKey?>) {
+        if (dock == _dock.value) return
+        _dock.value = dock
+        dockStore.save(dock)
+    }
+
     // --- Shortcuts ---
 
     suspend fun shortcutsFor(app: AppEntry): List<AppShortcut> = withContext(Dispatchers.IO) { shortcuts.forApp(app) }
@@ -310,6 +330,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 .put("format", 1)
                 .put("tiles", LayoutStore.encode(tiles.value.orEmpty().filter { it.kind != TileKind.WIDGET && it.kind != TileKind.SHORTCUT }))
                 .put("settings", SettingsRepository.toJson(settings.value))
+                .put("dock", DockStore.encode(_dock.value))
             val ok = withContext(Dispatchers.IO) {
                 runCatching { app.contentResolver.openOutputStream(uri)!!.use { it.write(json.toString(2).encodeToByteArray()) } }.isSuccess
             }
@@ -322,35 +343,43 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             val parsed = withContext(Dispatchers.IO) {
                 runCatching {
                     val json = JSONObject(app.contentResolver.openInputStream(uri)!!.use { readBackup(it) })
-                    LayoutStore.restore(json.getJSONArray("tiles")) to json.optJSONObject("settings")
-                }.getOrNull()?.takeIf { (tiles, _) -> tiles.isNotEmpty() }
+                    // Une sauvegarde d'avant le dock n'a pas la clé : le dock est alors vidé.
+                    val dock = json.optJSONArray("dock")?.let(DockStore::decode) ?: DockOps.empty()
+                    Triple(LayoutStore.restore(json.getJSONArray("tiles")), json.optJSONObject("settings"), dock)
+                }.getOrNull()?.takeIf { (tiles, _, _) -> tiles.isNotEmpty() }
             }
             if (parsed == null) {
                 toast(app.getString(R.string.toast_not_backup))
                 return@launch
             }
-            val (imported, settingsJson) = parsed
+            val (imported, settingsJson, dock) = parsed
             tiles.value.orEmpty().mapNotNull { it.widgetId }.forEach { widgetHost.deleteAppWidgetId(it) }
             layout.set(imported)
+            setDock(dock)
             settingsJson?.let { o -> updateSettings { SettingsRepository.fromJson(o, it) } }
             toast(app.getString(R.string.toast_imported))
         }
     }
 
-    /** Remplace l'accueil par l'export Nova choisi : tuiles 1x1 aux positions de Nova. Le thème ne bouge pas. */
+    /** Remplace l'accueil et le dock par ceux de l'export Nova choisi. Le thème ne bouge pas. */
     fun importNova(uri: Uri) {
         viewModelScope.launch {
             val installed = apps.value.mapTo(HashSet()) { it.key }
             val serial = app.getSystemService(UserManager::class.java).getSerialNumberForUser(Process.myUserHandle())
-            val imported = withContext(Dispatchers.IO) {
-                runCatching { NovaImport.parse(app.contentResolver.openInputStream(uri)!!.use { readBackup(it) }) }.getOrNull()
-            }?.let { novaTiles(it, serial, installed) }?.takeIf { it.isNotEmpty() }
+            val parsed = withContext(Dispatchers.IO) {
+                runCatching {
+                    val json = app.contentResolver.openInputStream(uri)!!.use { readBackup(it) }
+                    NovaImport.parse(json) to NovaImport.parseDock(json)
+                }.getOrNull()
+            }
+            val imported = parsed?.let { novaTiles(it.first, serial, installed) }?.takeIf { it.isNotEmpty() }
             if (imported == null) {
                 toast(app.getString(R.string.toast_not_nova))
                 return@launch
             }
             tiles.value.orEmpty().mapNotNull { it.widgetId }.forEach { widgetHost.deleteAppWidgetId(it) }
             layout.set(imported)
+            setDock(parsed.second.map { c -> c?.let { novaKey(it, serial, installed) } })
             val count = imported.count { it.kind == TileKind.APP }
             toast(app.resources.getQuantityString(R.plurals.toast_nova_imported, count, count))
         }
@@ -363,9 +392,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      * et réduit à une tuile simple, à sa place, un dossier d'une seule appli.
      */
     private fun novaTiles(items: List<NovaItem>, serial: Long, installed: Set<AppKey>): List<Tile> {
-        // Sur Android, un composant JSON null arrive en "null" : unflattenFromString le rejette.
-        fun key(a: NovaItem.App) =
-            ComponentName.unflattenFromString(a.component)?.let { AppKey(it, serial) }?.takeIf { it in installed }
+        fun key(a: NovaItem.App) = novaKey(a.component, serial, installed)
         val out = ArrayList<Tile>()
         var nextId = 1L
         for (item in items) {
@@ -383,6 +410,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         // Un dossier coupé de ses enfants par la limite est vide : repair le retire.
         return LayoutOps.repair(out.take(LayoutOps.MAX_TILES))
     }
+
+    /** Sur Android, un composant JSON null arrive en "null" : unflattenFromString le rejette. */
+    private fun novaKey(component: String, serial: Long, installed: Set<AppKey>): AppKey? =
+        ComponentName.unflattenFromString(component)?.let { AppKey(it, serial) }?.takeIf { it in installed }
 
     /** Le fichier vient du sélecteur : sa taille est bornée avant de le charger en mémoire. */
     private fun readBackup(input: InputStream): String {

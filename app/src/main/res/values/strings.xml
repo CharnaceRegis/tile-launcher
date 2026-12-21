@@ -7,6 +7,7 @@
     <string name="undo">undo</string>
     <string name="folder">folder</string>
     <string name="pin_to_start">pin to start</string>
+    <string name="pin_to_dock">pin to dock</string>
     <string name="launcher_settings">launcher settings</string>
 
     <!-- Accueil -->
@@ -108,6 +109,7 @@
     <string name="toast_not_backup">That file isn\'t a Tile Launcher backup</string>
     <string name="toast_imported">Layout imported</string>
     <string name="toast_not_nova">That file isn\'t a Nova backup</string>
+    <string name="toast_dock_full">The dock is full</string>
     <plurals name="toast_nova_imported">
         <item quantity="one">Imported %d app from Nova</item>
         <item quantity="other">Imported %d apps from Nova</item>

@@ -214,6 +214,8 @@ private fun LauncherRoot(
         val canUndoTidy by viewModel.canUndoTidy.collectAsState()
         val apps by viewModel.apps.collectAsState()
         val pinned by viewModel.pinnedKeys.collectAsState()
+        val dock by viewModel.dock.collectAsState()
+        val docked = remember(dock) { dock.filterNotNullTo(HashSet()) }
         val background by viewModel.background.collectAsState()
         val iconPacks by viewModel.iconPacks.collectAsState()
         val resumes by resumeCount.collectAsState()
@@ -397,6 +399,7 @@ private fun LauncherRoot(
                         PAGE_APPS -> AppListScreen(
                             apps = apps,
                             pinned = pinned,
+                            docked = docked,
                             query = query,
                             onQueryChange = { query = it },
                             listState = appListState,
@@ -406,6 +409,7 @@ private fun LauncherRoot(
                                 launchAnimated(rowKey(app)) { viewModel.launch(app, bounds, openOptions(bounds)) }
                             },
                             onPin = viewModel::pin,
+                            onPinToDock = viewModel::pinToDock,
                             onAppInfo = viewModel::openAppInfo,
                             onUninstall = viewModel::uninstall,
                             onOpenSettings = { settingsOpen = true },

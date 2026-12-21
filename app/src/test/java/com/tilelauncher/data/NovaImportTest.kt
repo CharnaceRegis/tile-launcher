@@ -130,4 +130,26 @@ class NovaImportTest {
             NovaImport.parse(layout(items)),
         )
     }
+
+    private fun dockApp(column: Int, component: String, profile: String = "personal") = """
+        {"placement": {"kind": "dock", "column": $column},
+         "content": {"kind": "app", "app": {"component": "$component", "profile": "$profile"}}}
+    """
+
+    @Test
+    fun dockKeepsPersonalAppsByColumn() {
+        val items = listOf(
+            dockApp(2, "com.example.c/.Main"),
+            dockApp(0, "com.example.a/.Main"),
+            dockApp(1, "com.example.work/.Main", profile = "work"),
+            dockApp(6, "com.example.far/.Main"),
+            dockApp(-1, "com.example.neg/.Main"),
+            app(0, 0, "com.example.desk/.Main"),
+            """{"placement": {"kind": "dock", "column": 3}, "content": {"kind": "folder", "apps": []}}""",
+        )
+        assertEquals(
+            listOf("com.example.a/.Main", null, "com.example.c/.Main", null, null, null),
+            NovaImport.parseDock(layout(items.joinToString(","))),
+        )
+    }
 }

@@ -7,6 +7,7 @@
     <string name="undo">annuler</string>
     <string name="folder">dossier</string>
     <string name="pin_to_start">épingler à l\'accueil</string>
+    <string name="pin_to_dock">épingler au dock</string>
     <string name="launcher_settings">paramètres du lanceur</string>
 
     <!-- Accueil -->
@@ -108,6 +109,7 @@
     <string name="toast_not_backup">Ce fichier n\'est pas une sauvegarde Tile Launcher</string>
     <string name="toast_imported">Disposition importée</string>
     <string name="toast_not_nova">Ce fichier n\'est pas une sauvegarde Nova</string>
+    <string name="toast_dock_full">Le dock est plein</string>
     <plurals name="toast_nova_imported">
         <item quantity="one">%d appli importée depuis Nova</item>
         <item quantity="many">%d applis importées depuis Nova</item>

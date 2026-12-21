@@ -41,6 +41,19 @@ object NovaImport {
         }.sortedWith(compareBy({ it.row }, { it.col }))
     }
 
+    /** Le dock Nova, case par case : composants aplatis, null pour une case vide ou non reprise. */
+    fun parseDock(json: String): List<String?> {
+        val items = JSONObject(json).optJSONArray("items") ?: return DockOps.empty()
+        return DockOps.fromColumns((0 until items.length()).mapNotNull { i ->
+            val item = items.optJSONObject(i) ?: return@mapNotNull null
+            val placement = item.optJSONObject("placement") ?: return@mapNotNull null
+            if (placement.optString("kind") != "dock") return@mapNotNull null
+            val content = item.optJSONObject("content")?.takeIf { it.optString("kind") == "app" } ?: return@mapNotNull null
+            val app = app(content.optJSONObject("app")) ?: return@mapNotNull null
+            placement.optInt("column", -1) to app.component
+        })
+    }
+
     private fun item(content: JSONObject?, col: Int, row: Int): NovaItem? = when (content?.optString("kind")) {
         "app" -> app(content.optJSONObject("app"))?.copy(col = col, row = row)
         "folder" -> {
