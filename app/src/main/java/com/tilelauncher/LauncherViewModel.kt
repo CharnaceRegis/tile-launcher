@@ -354,8 +354,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     /**
-     * Seules les applis installées dans le profil principal deviennent des tuiles. `repair` retire
-     * les dossiers vides, réduit à une tuile simple un dossier d'une seule appli, et sépare les chevauchements.
+     * Seules les applis installées dans le profil principal deviennent des tuiles, en MEDIUM : une 2x2
+     * ne tient pas aux positions d'une grille Nova de 6 colonnes, on garde donc l'ordre de lecture.
+     * Sans position, `repair` range tout dans l'ordre de la liste ; il retire aussi les dossiers vides
+     * et réduit à une tuile simple, à sa place, un dossier d'une seule appli.
      */
     private fun novaTiles(items: List<NovaItem>, serial: Long, installed: Set<AppKey>): List<Tile> {
         // Sur Android, un composant JSON null arrive en "null" : unflattenFromString le rejette.
@@ -366,11 +368,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         for (item in items) {
             when (item) {
                 is NovaItem.App -> key(item)?.let {
-                    out += Tile(id = nextId++, size = TileSize.SMALL, app = it, col = item.col, row = item.row)
+                    out += Tile(id = nextId++, size = TileSize.MEDIUM, app = it)
                 }
                 is NovaItem.Folder -> {
                     val folderId = nextId++
-                    out += Tile(id = folderId, kind = TileKind.FOLDER, size = TileSize.SMALL, title = item.title, col = item.col, row = item.row)
+                    out += Tile(id = folderId, kind = TileKind.FOLDER, size = TileSize.MEDIUM, title = item.title)
                     item.apps.mapNotNull(::key).forEach { out += Tile(id = nextId++, size = TileSize.SMALL, app = it, parentId = folderId) }
                 }
             }

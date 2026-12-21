@@ -151,6 +151,9 @@ captures de rendu sont faites sur l'émulateur.
   filtre se fait dans le parseur.
 - Une page aberrante (ligne ≥ `TilePlacement.MAX_ROWS`, calcul en Long) est
   ignorée : cas non prévu au plan.
+- Après essai sur téléphone, les tuiles 1x1 aux positions Nova étaient trop
+  petites : import en MEDIUM (2x2), rangées dans l'ordre de lecture Nova
+  (ligne puis colonne), positions exactes abandonnées. Choix de l'utilisateur.
 
 ### Découvertes
 - `optString` sur un null JSON vaut `""` avec org.json réel (tests unit) et

@@ -42,6 +42,15 @@ class NovaImportTest {
     }
 
     @Test
+    fun itemsComeOutInReadingOrder() {
+        val items = listOf(app(2, 2, "com.example.c/.Main"), app(4, 0, "com.example.b/.Main"), app(0, 0, "com.example.a/.Main"))
+        assertEquals(
+            listOf("com.example.a/.Main", "com.example.b/.Main", "com.example.c/.Main"),
+            NovaImport.parse(layout(items.joinToString(","))).map { (it as NovaItem.App).component },
+        )
+    }
+
+    @Test
     fun dockIsIgnored() {
         val items = app(0, 0, "com.example.a/.Main") + "," + """
             {"placement": {"kind": "dock", "column": 0},
