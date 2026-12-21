@@ -285,6 +285,7 @@ private fun AppRow(
                         bitmap = it.bitmap,
                         contentDescription = null,
                         modifier = Modifier.align(Alignment.Center).size(if (it.glyph) 40.dp else 32.dp),
+                        colorFilter = it.tint,
                     )
                 }
             }

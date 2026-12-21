@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
@@ -172,13 +173,13 @@ fun BoxScope.TileLabel(text: String, fontSize: TextUnit) {
 
 /** Tuile plate ([TileSize.flat]) : icône à gauche, nom à côté, centrés en hauteur. */
 @Composable
-fun BoxScope.FlatTileFace(icon: ImageBitmap?, iconFraction: Float, label: String, height: Dp, fontSize: TextUnit) {
+fun BoxScope.FlatTileFace(icon: ImageBitmap?, iconFraction: Float, label: String, height: Dp, fontSize: TextUnit, tint: ColorFilter? = null) {
     Row(
         Modifier.align(Alignment.CenterStart).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        icon?.let { Image(it, null, Modifier.size(height * iconFraction)) }
+        icon?.let { Image(it, null, Modifier.size(height * iconFraction), colorFilter = tint) }
         Text(text = label, color = OnTile, fontSize = fontSize, fontWeight = SemiLight, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -192,7 +193,7 @@ fun BoxScope.AppTileFront(icon: IconLoader.TileIcon?, size: TileSize, width: Dp,
         icon?.glyph == true -> 0.5f
         else -> 0.4f
     }
-    icon?.let { Image(it.bitmap, null, Modifier.align(Alignment.Center).size((shortSide * fraction).dp)) }
+    icon?.let { Image(it.bitmap, null, Modifier.align(Alignment.Center).size((shortSide * fraction).dp), colorFilter = it.tint) }
 }
 
 /** Folder tile: miniature tiles of what's inside. */
@@ -222,7 +223,7 @@ fun BoxScope.FolderTileContent(children: List<StartItem.App>, size: TileSize, ic
                     ) {
                         if (child != null) {
                             rememberTileIcon(child.app, iconLoader)?.let {
-                                Image(it.bitmap, null, Modifier.align(Alignment.Center).fillMaxSize(if (it.glyph) 0.75f else 0.6f))
+                                Image(it.bitmap, null, Modifier.align(Alignment.Center).fillMaxSize(if (it.glyph) 0.75f else 0.6f), colorFilter = it.tint)
                             }
                         }
                     }

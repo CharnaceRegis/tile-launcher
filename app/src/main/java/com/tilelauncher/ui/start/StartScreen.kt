@@ -495,7 +495,7 @@ private fun StartTile(
 @Composable
 private fun BoxScope.AppFace(icon: IconLoader.TileIcon?, label: String, size: TileSize, width: Dp, height: Dp, labelSize: TextUnit) {
     if (size.flat) {
-        FlatTileFace(icon?.bitmap, if (icon?.glyph == true) 0.6f else 0.5f, label, height, labelSize)
+        FlatTileFace(icon?.bitmap, if (icon?.glyph == true) 0.6f else 0.5f, label, height, labelSize, icon?.tint)
         return
     }
     AppTileFront(icon, size, width, height)

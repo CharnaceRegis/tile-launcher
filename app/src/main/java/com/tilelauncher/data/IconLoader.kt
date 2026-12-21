@@ -3,14 +3,14 @@ package com.tilelauncher.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffColorFilter
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.util.LruCache
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,15 +20,22 @@ import kotlinx.coroutines.withContext
 /**
  * Renders app icons for tiles. Sources, in order:
  * 1. the selected icon pack,
- * 2. the adaptive icon's themed monochrome layer (API 33+), tinted white, unless the style is COLOR,
+ * 2. the adaptive icon's themed monochrome layer (API 33+), kept as an alpha mask tinted white on screen, unless the style is COLOR,
  * 3. the full-color icon.
  */
 class IconLoader(private val context: Context) {
 
-    /** [glyph] icons are designed to sit directly on the accent and are drawn larger. */
-    class TileIcon(val bitmap: ImageBitmap, val glyph: Boolean)
+    /**
+     * [glyph] icons are designed to sit directly on the accent and are drawn larger.
+     * [tint] must be passed to `Image(colorFilter = …)`: a monochrome glyph is an ALPHA_8 mask,
+     * which draws black without it.
+     */
+    class TileIcon(val bitmap: ImageBitmap, val glyph: Boolean, val tint: ColorFilter? = null)
 
-    private val cache = LruCache<AppKey, TileIcon>(256)
+    // Borné en octets, pas en entrées : une icône couleur pèse 4 fois un glyphe ALPHA_8.
+    private val cache = object : LruCache<AppKey, TileIcon>(CACHE_BYTES) {
+        override fun sizeOf(key: AppKey, value: TileIcon) = value.bitmap.asAndroidBitmap().allocationByteCount
+    }
     private val sizePx = (96 * context.resources.displayMetrics.density).toInt()
     private val densityDpi = context.resources.displayMetrics.densityDpi
 
@@ -63,7 +70,7 @@ class IconLoader(private val context: Context) {
         } else {
             val drawable = app.info.getIcon(densityDpi)
             val mono = if (style == IconStyle.GLYPH) monochromeLayer(drawable) else null
-            if (mono != null) TileIcon(renderMonochrome(mono), glyph = true)
+            if (mono != null) TileIcon(renderMonochrome(mono), glyph = true, tint = WHITE)
             else TileIcon(renderFull(drawable), glyph = false)
         }
         cache.put(app.key, icon)
@@ -78,11 +85,11 @@ class IconLoader(private val context: Context) {
         }
 
     private fun renderMonochrome(layer: Drawable): ImageBitmap {
-        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        // Seule la forme compte : un masque ALPHA_8 pèse 4 fois moins qu'un ARGB_8888 blanc.
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ALPHA_8)
         // Adaptive layers are 108dp with a 72dp visible zone, so draw at 1.5x and crop to the safe zone.
         val inset = sizePx / 4
         layer.setBounds(-inset, -inset, sizePx + inset, sizePx + inset)
-        layer.colorFilter = PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
         layer.draw(Canvas(bitmap))
         return bitmap.asImageBitmap()
     }
@@ -92,5 +99,10 @@ class IconLoader(private val context: Context) {
         drawable.setBounds(0, 0, sizePx, sizePx)
         drawable.draw(Canvas(bitmap))
         return bitmap.asImageBitmap()
+    }
+
+    private companion object {
+        const val CACHE_BYTES = 16 * 1024 * 1024
+        val WHITE = ColorFilter.tint(Color.White)
     }
 }
