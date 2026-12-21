@@ -1,0 +1,120 @@
+<resources>
+    <!-- Style Windows Phone : minuscules, comme en anglais. -->
+
+    <!-- Commun -->
+    <string name="cancel">annuler</string>
+    <string name="done">terminé</string>
+    <string name="undo">annuler</string>
+    <string name="folder">dossier</string>
+    <string name="pin_to_start">épingler à l\'accueil</string>
+    <string name="launcher_settings">paramètres du lanceur</string>
+
+    <!-- Accueil -->
+    <string name="rename">renommer</string>
+    <string name="add_widget">ajouter un widget</string>
+    <string name="tidy_tiles">ranger les vignettes</string>
+    <string name="tiles_tidied">vignettes rangées</string>
+    <string name="remove_from_folder">retirer du dossier</string>
+    <string name="unpin">désépingler</string>
+    <string name="name_folder">nommer le dossier</string>
+    <string name="tile_size">%1$d sur %2$d</string>
+
+    <!-- Liste d'applis -->
+    <string name="search">rechercher</string>
+    <string name="app_info">infos sur l\'appli</string>
+    <string name="uninstall">désinstaller</string>
+
+    <!-- Épingler -->
+    <string name="pin">épingler</string>
+
+    <!-- Bienvenue -->
+    <string name="welcome_hello">bonjour</string>
+    <string name="welcome_intro">Tile Launcher place vos applis en vignettes sur l\'écran d\'accueil.</string>
+    <string name="welcome_make_default">Choisissez-le comme écran d\'accueil pour que le bouton accueil l\'ouvre.</string>
+    <string name="welcome_set_home">définir comme écran d\'accueil</string>
+    <string name="welcome_get_started">commencer</string>
+
+    <!-- Widgets -->
+    <string name="widget_unavailable">widget indisponible</string>
+    <string name="choose_widget">choisir un widget</string>
+    <string name="no_widgets">Aucun widget n\'est installé.</string>
+
+    <!-- Réglages : pages du pivot -->
+    <string name="page_theme">thème</string>
+    <string name="page_start">accueil</string>
+    <string name="page_tiles">vignettes</string>
+    <string name="page_backup">sauvegarde</string>
+
+    <!-- Réglages : thème -->
+    <string name="section_background">arrière-plan</string>
+    <string name="theme_dark">foncé</string>
+    <string name="theme_light">clair</string>
+    <string name="theme_system">système</string>
+    <string name="section_accent">couleur d\'accentuation</string>
+    <string name="accent_lime">citron vert</string>
+    <string name="accent_green">vert</string>
+    <string name="accent_emerald">émeraude</string>
+    <string name="accent_teal">bleu canard</string>
+    <string name="accent_cyan">cyan</string>
+    <string name="accent_cobalt">cobalt</string>
+    <string name="accent_indigo">indigo</string>
+    <string name="accent_violet">violet</string>
+    <string name="accent_pink">rose</string>
+    <string name="accent_magenta">magenta</string>
+    <string name="accent_crimson">pourpre</string>
+    <string name="accent_red">rouge</string>
+    <string name="accent_orange">orange</string>
+    <string name="accent_amber">ambre</string>
+    <string name="accent_yellow">jaune</string>
+    <string name="accent_brown">marron</string>
+    <string name="accent_olive">olive</string>
+    <string name="accent_steel">acier</string>
+    <string name="accent_mauve">mauve</string>
+    <string name="accent_taupe">taupe</string>
+
+    <!-- Réglages : accueil -->
+    <string name="default_home">écran d\'accueil par défaut</string>
+    <string name="default_home_why">ouvrir Tile Launcher avec le bouton accueil</string>
+    <string name="section_start_background">fond de l\'accueil</string>
+    <string name="start_background_hint">Une image qui apparaît à travers vos vignettes.</string>
+    <string name="choose">choisir</string>
+    <string name="remove">supprimer</string>
+    <string name="parallax">parallaxe</string>
+    <string name="parallax_detail">le fond glisse quand vous faites défiler</string>
+    <string name="toggle_on">Activé</string>
+    <string name="toggle_off">Désactivé</string>
+    <string name="granted_on">activé</string>
+    <string name="turn_on">activer</string>
+
+    <!-- Réglages : vignettes -->
+    <string name="section_icon_style">style des icônes</string>
+    <string name="icon_style_glyph">pictogramme (blanc, si l\'appli en fournit un)</string>
+    <string name="icon_style_color">en couleur</string>
+    <string name="section_icon_pack">pack d\'icônes</string>
+    <string name="icon_pack_none">aucun</string>
+    <string name="icon_pack_hint">Installez un pack d\'icônes (format ADW/Nova) pour l\'utiliser ici.</string>
+
+    <!-- Réglages : sauvegarde -->
+    <string name="backup_hint">Enregistrez vos vignettes, dossiers et thème dans un fichier, ou restaurez-les depuis un fichier. Votre disposition fait aussi partie de la sauvegarde automatique d\'Android.</string>
+    <string name="export">exporter</string>
+    <string name="import_backup">importer</string>
+    <string name="nova_hint">Importez votre écran d\'accueil depuis Nova Launcher. Vos vignettes seront remplacées.</string>
+    <string name="import_nova">importer depuis nova</string>
+
+    <!-- Messages -->
+    <string name="toast_bad_picture">Impossible d\'utiliser cette image</string>
+    <string name="toast_exported">Disposition exportée</string>
+    <string name="toast_export_failed">Échec de l\'export</string>
+    <string name="toast_not_backup">Ce fichier n\'est pas une sauvegarde Tile Launcher</string>
+    <string name="toast_imported">Disposition importée</string>
+    <string name="toast_not_nova">Ce fichier n\'est pas une sauvegarde Nova</string>
+    <plurals name="toast_nova_imported">
+        <item quantity="one">%d appli importée depuis Nova</item>
+        <item quantity="many">%d applis importées depuis Nova</item>
+        <item quantity="other">%d applis importées depuis Nova</item>
+    </plurals>
+    <string name="toast_cant_open">Impossible d\'ouvrir %s</string>
+    <string name="toast_cant_open_info">Impossible d\'ouvrir les infos de l\'appli</string>
+    <string name="toast_cant_uninstall">Impossible de désinstaller %s</string>
+    <string name="toast_shortcut_gone">Ce raccourci n\'est plus disponible</string>
+</resources>
