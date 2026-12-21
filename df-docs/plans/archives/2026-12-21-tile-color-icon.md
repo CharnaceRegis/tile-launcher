@@ -2,7 +2,7 @@
 assignee: CharnaceRegis
 created: 2026-12-21
 sensible: non
-status: in-progress
+status: implemented
 feature: tile-color-icon
 spec: —
 adr: —
@@ -87,3 +87,11 @@ Branche : `feat/tile-color-icon`, partant de `feat/folder-child-size` (rien n'es
 - **Encre automatique** (option A), **image du téléphone** (option 1), **retour à l'origine**. *Pourquoi* : choix de l'utilisateur (2026-12-21).
 - **Couleur par tuile, icône par appli**. *Pourquoi* : la couleur organise l'accueil ; une appli qui change de tête d'un écran à l'autre serait déroutante.
 - **Tuile colorée opaque**. *Pourquoi* : une couleur choisie doit se voir, photo ou plasma derrière.
+
+## Retrospective
+
+- Une couleur importée est toujours lue opaque : sinon un fichier pourrait rendre une tuile invisible.
+- L'appli visée survit à la recréation de l'activité pendant que le sélecteur d'images est ouvert (vérifié en changeant la taille de police).
+- Le critère du widget a été vérifié sur une tuile « widget indisponible », pas sur un vrai widget : même type de tuile, même code.
+- Pas vus à l'écran : une icône choisie par-dessus un pack d'icônes (aucun pack sur l'émulateur), un raccourci coloré.
+- Review : approve. Les cinq remarques sur le code sont corrigées dans 2a23ab5. La correction de la course entre chargement et changement d'icône est raisonnée : aucun test ne la reproduit.
