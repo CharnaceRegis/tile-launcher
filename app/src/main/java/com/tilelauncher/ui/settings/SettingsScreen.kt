@@ -36,16 +36,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -78,11 +74,6 @@ fun SettingsScreen(
     val metro = LocalMetro.current
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState { PAGES.size }
-    val headerScroll = rememberScrollState()
-    val headerX = remember { mutableStateListOf(*Array(PAGES.size) { 0 }) }
-
-    LaunchedEffect(pager.currentPage) { headerScroll.animateScrollTo(headerX[pager.currentPage]) }
-
     Column(Modifier.fillMaxSize().background(metro.background)) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         Text(
@@ -91,20 +82,20 @@ fun SettingsScreen(
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(start = 18.dp, top = 14.dp),
         )
-        Row(Modifier.horizontalScroll(headerScroll, enabled = false)) {
-            PAGES.forEachIndexed { i, title ->
+        // Pivot WP : la page courante en tête, les suivantes derrière en boucle, pour que
+        // les pages « à gauche » restent touchables au lieu de sortir de l'écran.
+        Row(Modifier.horizontalScroll(rememberScrollState(), enabled = false)) {
+            PAGES.indices.map { (pager.currentPage + it) % PAGES.size }.forEach { i ->
                 Text(
-                    title,
+                    PAGES[i],
                     fontSize = 52.sp,
                     fontWeight = FontWeight.Light,
                     color = if (i == pager.currentPage) metro.foreground else metro.subtle.copy(alpha = 0.6f),
                     modifier = Modifier
-                        .onGloballyPositioned { c -> c.positionInParent().x.toInt().let { if (headerX[i] != it) headerX[i] = it } }
                         .clickable { scope.launch { pager.animateScrollToPage(i) } }
                         .padding(start = 16.dp, end = 4.dp),
                 )
             }
-            Spacer(Modifier.width(400.dp))
         }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { page ->
             Column(

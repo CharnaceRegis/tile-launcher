@@ -7,7 +7,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import com.tilelauncher.ui.tile.ShortcutMenuActions
 import com.tilelauncher.ui.tile.ShortcutMenuItems
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,6 +41,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,8 +51,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tilelauncher.data.AppEntry
 import com.tilelauncher.data.AppKey
+import com.tilelauncher.R
 import com.tilelauncher.data.IconLoader
 import com.tilelauncher.ui.theme.LocalMetro
 import com.tilelauncher.ui.theme.OnTile
@@ -143,7 +144,7 @@ fun AppListScreen(
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(12.dp))
-                SettingsDots(onOpenSettings)
+                SettingsButton(onOpenSettings)
             }
             LazyColumn(
                 state = listState,
@@ -349,14 +350,15 @@ private fun JumpGrid(available: Set<Char>, onPick: (Char) -> Unit, onDismiss: ()
     }
 }
 
-/** The "…" that opens launcher settings, as on WP app bars. */
+/** La roue dentée qui ouvre les réglages du launcher. */
 @Composable
-private fun SettingsDots(onClick: () -> Unit) {
-    val color = LocalMetro.current.foreground
+private fun SettingsButton(onClick: () -> Unit) {
     Box(Modifier.size(40.dp).clickable(onClick = onClick)) {
-        Canvas(Modifier.align(Alignment.Center).size(width = 24.dp, height = 6.dp)) {
-            val r = size.height / 2
-            listOf(r, size.width / 2, size.width - r).forEach { drawCircle(color, r, Offset(it, r)) }
-        }
+        Icon(
+            painterResource(R.drawable.ic_settings),
+            contentDescription = "launcher settings",
+            tint = LocalMetro.current.foreground,
+            modifier = Modifier.align(Alignment.Center).size(28.dp),
+        )
     }
 }
