@@ -84,6 +84,7 @@ import com.tilelauncher.data.IconLoader
 import com.tilelauncher.data.LauncherSettings
 import com.tilelauncher.data.StartItem
 import com.tilelauncher.data.ShortcutRef
+import com.tilelauncher.data.Tile
 import com.tilelauncher.data.TileSize
 import com.tilelauncher.data.packTiles
 import com.tilelauncher.ui.tile.ShortcutMenuActions
@@ -93,13 +94,12 @@ import androidx.compose.runtime.produceState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.tilelauncher.ui.theme.LocalMetro
+import com.tilelauncher.ui.theme.OnTile
+import com.tilelauncher.ui.theme.inkOn
 import com.tilelauncher.ui.tile.AppTileFront
 import com.tilelauncher.ui.tile.Backdrop
 import com.tilelauncher.ui.tile.FlatTileFace
 import com.tilelauncher.ui.tile.FolderTileContent
-import com.tilelauncher.data.Tile
-import com.tilelauncher.ui.theme.OnTile
-import com.tilelauncher.ui.theme.inkOn
 import com.tilelauncher.ui.tile.TileFrame
 import com.tilelauncher.ui.tile.TileLabel
 import com.tilelauncher.ui.tile.TileTransform

@@ -33,8 +33,8 @@ class IconLoader(private val context: Context) {
 
     /**
      * [glyph] icons are designed to sit directly on the accent and are drawn larger.
-     * [tint] must be passed to `Image(colorFilter = …)`: a monochrome glyph is an ALPHA_8 mask,
-     * which draws black without it.
+     * [tint] must be passed to `Image(colorFilter = …)`, or `tintedWith(ink)` on a tile: a monochrome
+     * glyph is an ALPHA_8 mask, which draws black without it.
      * [custom] icons are pictures the user chose.
      */
     class TileIcon(val bitmap: ImageBitmap, val glyph: Boolean, val tint: ColorFilter? = null, val custom: Boolean = false)
@@ -64,14 +64,14 @@ class IconLoader(private val context: Context) {
     }
 
     fun invalidate() {
-        cache.evictAll()
         _version.value++
+        cache.evictAll()
     }
 
     /** Drops [packageName]'s icons in every profile, so an updated app shows its new icon. */
     fun forget(packageName: String) {
-        cache.snapshot().keys.filter { it.component.packageName == packageName }.forEach { cache.remove(it) }
         _version.value++
+        cache.snapshot().keys.filter { it.component.packageName == packageName }.forEach { cache.remove(it) }
     }
 
     /** Remplace l'icône de l'appli par [picture], entière et centrée sur un carré transparent. */
@@ -93,8 +93,8 @@ class IconLoader(private val context: Context) {
     }
 
     private fun reload(key: AppKey) {
-        cache.remove(key)
         _version.value++
+        cache.remove(key)
     }
 
     // Le « - » est interdit dans un nom de paquet ou de classe : deux applis n'ont jamais le même fichier.
@@ -104,6 +104,7 @@ class IconLoader(private val context: Context) {
     fun cached(app: AppEntry): TileIcon? = cache.get(app.key)
 
     suspend fun load(app: AppEntry): TileIcon = cache.get(app.key) ?: withContext(Dispatchers.IO) {
+        val startVersion = _version.value
         val chosen = customFile(app.key).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
         val fromPack = if (chosen == null) pack?.drawableFor(app.key.component, densityDpi) else null
         val icon = if (chosen != null) {
@@ -117,6 +118,9 @@ class IconLoader(private val context: Context) {
             else TileIcon(renderFull(drawable), glyph = false)
         }
         cache.put(app.key, icon)
+        // Icônes invalidées pendant le chargement : celle-ci est peut-être périmée. Marche parce que
+        // la version change toujours avant que le cache soit vidé.
+        if (_version.value != startVersion) cache.remove(app.key)
         icon
     }
 

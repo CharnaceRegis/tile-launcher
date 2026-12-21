@@ -322,7 +322,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun setAppIcon(key: AppKey, uri: Uri) {
         viewModelScope.launch {
             runCatching {
-                // [decode] rend jusqu'au double de la taille demandée.
+                // [decode] rend entre 2 et 4 fois la taille demandée, si l'image est assez grande.
                 val picture = withContext(Dispatchers.IO) { decode(uri, iconLoader.sizePx / 2) }
                 iconLoader.setCustom(key, picture)
             }.onFailure { toast(app.getString(R.string.toast_bad_picture)) }

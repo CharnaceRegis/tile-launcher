@@ -59,8 +59,17 @@ enum class EditGlyph { UNPIN, RESIZE, MORE, STYLE }
 fun EditButton(glyph: EditGlyph, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val metro = LocalMetro.current
     val ink = metro.background
+    val label = stringResource(
+        when (glyph) {
+            EditGlyph.UNPIN -> R.string.unpin
+            EditGlyph.RESIZE -> R.string.resize
+            EditGlyph.MORE -> R.string.more_options
+            EditGlyph.STYLE -> R.string.customize
+        },
+    )
     Box(
         modifier
+            .semantics { contentDescription = label }
             .size(EditButtonSize)
             .clip(CircleShape)
             .background(metro.foreground)
