@@ -97,6 +97,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Les [DockOps.SLOTS] cases du dock ; une appli désinstallée garde sa case jusqu'à ce qu'on la retire. */
     val dock: StateFlow<List<AppKey?>> = _dock
 
+    /** Les cases du dock jointes à leurs applis ; une appli désinstallée laisse sa case vide. */
+    val dockApps: StateFlow<List<AppEntry?>> = combine(_dock, repository.apps) { dock, apps ->
+        val byKey = apps.associateBy { it.key }
+        dock.map { it?.let(byKey::get) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, DockOps.empty())
+
     private val backgroundFile = File(application.filesDir, "start_background.jpg")
 
     val background: StateFlow<ImageBitmap?> = settings.map { it.backgroundVersion }.distinctUntilChanged()
@@ -222,9 +228,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     // --- Dock ---
 
     fun pinToDock(app: AppEntry) {
-        val next = DockOps.pin(_dock.value, app.key) ?: return toast(this.app.getString(R.string.toast_dock_full))
+        // Une case affichée vide (appli désinstallée) doit pouvoir resservir : sinon « dock plein » sur un dock à trous.
+        val shown = dockApps.value.map { it?.key }
+        val next = DockOps.pin(shown, app.key) ?: return toast(this.app.getString(R.string.toast_dock_full))
         setDock(next)
     }
+
+    fun unpinFromDock(key: AppKey) = setDock(DockOps.unpin(_dock.value, key))
+
+    fun moveInDock(from: Int, to: Int) = setDock(DockOps.move(_dock.value, from, to))
 
     private fun setDock(dock: List<AppKey?>) {
         if (dock == _dock.value) return
@@ -361,16 +373,26 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** Remplace l'accueil et le dock par ceux de l'export Nova choisi. Le thème ne bouge pas. */
-    fun importNova(uri: Uri) {
+    /**
+     * Remplace l'accueil et le dock par ceux de l'export Nova choisi. Le thème ne bouge pas.
+     * [dockOnly] : seul le dock est repris, les tuiles restent ; sans appli de dock installée, rien ne change.
+     */
+    fun importNova(uri: Uri, dockOnly: Boolean = false) {
         viewModelScope.launch {
             val installed = apps.value.mapTo(HashSet()) { it.key }
             val serial = app.getSystemService(UserManager::class.java).getSerialNumberForUser(Process.myUserHandle())
             val parsed = withContext(Dispatchers.IO) {
                 runCatching {
                     val json = app.contentResolver.openInputStream(uri)!!.use { readBackup(it) }
-                    NovaImport.parse(json) to NovaImport.parseDock(json)
+                    (if (dockOnly) emptyList() else NovaImport.parse(json)) to NovaImport.parseDock(json)
                 }.getOrNull()
+            }
+            if (dockOnly) {
+                val dock = parsed?.second?.map { c -> c?.let { novaKey(it, serial, installed) } }
+                val count = dock?.count { it != null } ?: 0
+                if (count == 0) return@launch toast(app.getString(R.string.toast_nova_no_dock))
+                setDock(dock!!)
+                return@launch toast(app.resources.getQuantityString(R.plurals.toast_nova_dock_imported, count, count))
             }
             val imported = parsed?.let { novaTiles(it.first, serial, installed) }?.takeIf { it.isNotEmpty() }
             if (imported == null) {

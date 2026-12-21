@@ -73,6 +73,7 @@ fun SettingsScreen(
     onExport: () -> Unit,
     onImport: () -> Unit,
     onImportNova: () -> Unit,
+    onImportNovaDock: () -> Unit,
 ) {
     val metro = LocalMetro.current
     val scope = rememberCoroutineScope()
@@ -113,7 +114,7 @@ fun SettingsScreen(
                     R.string.page_theme -> ThemePage(settings, onUpdate)
                     R.string.page_start -> StartPage(settings, onUpdate, resumeCount, onPickBackground, onClearBackground)
                     R.string.page_tiles -> TilesPage(settings, onUpdate, iconPacks)
-                    R.string.page_backup -> BackupPage(onExport, onImport, onImportNova)
+                    R.string.page_backup -> BackupPage(onExport, onImport, onImportNova, onImportNovaDock)
                 }
                 Spacer(Modifier.padding(bottom = 24.dp).windowInsetsBottomHeight(WindowInsets.navigationBars))
             }
@@ -214,7 +215,12 @@ private fun isDefaultHome(context: Context): Boolean {
 }
 
 @Composable
-private fun BackupPage(onExport: () -> Unit, onImport: () -> Unit, onImportNova: () -> Unit) {
+private fun BackupPage(
+    onExport: () -> Unit,
+    onImport: () -> Unit,
+    onImportNova: () -> Unit,
+    onImportNovaDock: () -> Unit,
+) {
     Text(
         stringResource(R.string.backup_hint),
         color = LocalMetro.current.subtle,
@@ -229,7 +235,10 @@ private fun BackupPage(onExport: () -> Unit, onImport: () -> Unit, onImportNova:
         color = LocalMetro.current.subtle,
         fontSize = 15.sp,
     )
-    MetroButton(stringResource(R.string.import_nova), onImportNova)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        MetroButton(stringResource(R.string.import_nova), onImportNova)
+        MetroButton(stringResource(R.string.import_nova_dock), onImportNovaDock)
+    }
 }
 
 // --- Controls ---

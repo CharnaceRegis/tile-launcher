@@ -5,6 +5,7 @@ import androidx.compose.ui.res.stringResource
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.graphics.Rect
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -51,7 +52,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
@@ -68,6 +78,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import com.tilelauncher.data.AppEntry
+import com.tilelauncher.data.AppKey
 import com.tilelauncher.data.GRID_COLUMNS
 import com.tilelauncher.data.IconLoader
 import com.tilelauncher.data.LauncherSettings
@@ -102,6 +113,8 @@ private val PanelPadding = 12.dp
 private val PanelTitle = 44.dp
 private const val SCRIM_ALPHA = 0.7f
 private val LabelSize = 11.sp
+private val DockPadding = 10.dp
+private val DockBlur = 20.dp
 
 /** Durée d'affichage de « undo » après un rangement. */
 private const val UNDO_MS = 8000L
@@ -119,6 +132,8 @@ interface StartActions {
     fun removeFromFolder(childId: Long)
     fun rename(tileId: Long, title: String)
     fun openAppList()
+    fun unpinFromDock(key: AppKey)
+    fun moveInDock(from: Int, to: Int)
     fun openSettings()
     fun addWidget()
     fun launchShortcut(ref: ShortcutRef, bounds: Rect?)
@@ -145,6 +160,8 @@ fun StartScreen(
     env: TileEnv,
     lifecycleEvents: SharedFlow<Lifecycle.Event>,
     canUndoTidy: Boolean,
+    /** Les cases du dock, `null` = case vide. */
+    dockApps: List<AppEntry?>,
     /** Partagé avec la liste d'applis ; l'activité le rejoue au retour. */
     turnstile: Turnstile,
     /** Joue la sortie en tourniquet (sauf animations coupées) et lance [launch] en cours de route. */
@@ -159,6 +176,7 @@ fun StartScreen(
     var renameId by remember { mutableStateOf<Long?>(null) }
     var moreMenuOpen by remember { mutableStateOf(false) }
     var sizeMenuOpen by remember { mutableStateOf(false) }
+    val gridLayer = rememberGraphicsLayer()
 
     BackHandler(enabled = controller.editingId != null || controller.openFolderId != null) { controller.exitEdit() }
 
@@ -235,12 +253,20 @@ fun StartScreen(
 
         val topInset = with(density) { WindowInsets.statusBars.getTop(this).toFloat() }
         val bottomInset = with(density) { WindowInsets.navigationBars.getBottom(this).toFloat() }
-        val chromePx = with(density) { (24 + 80).dp.toPx() }
+        // Le dock couvre le bas de l'écran : la grille garde une marge de sa hauteur pour que la dernière rangée passe au-dessus.
+        val dockCell = with(density) { ((widthPx - 2 * marginPx - (DOCK_CELLS - 1) * gapPx) / DOCK_CELLS).toDp() }
+        val dockBand = dockCell + DockPadding * 2
+        val chromePx = with(density) { (24.dp + dockBand).toPx() }
         val gridHeightPx = maxOf(geometry.height, viewportPx - topInset - bottomInset - chromePx).coerceAtMost(MAX_GRID_PX)
 
         Column(
             Modifier
                 .fillMaxSize()
+                // Copie de ce qui défile, redessinée floutée sous le dock.
+                .drawWithContent {
+                    gridLayer.record { this@drawWithContent.drawContent() }
+                    drawLayer(gridLayer)
+                }
                 .verticalScroll(scrollState, enabled = controller.dragId == null)
                 .padding(horizontal = ScreenMargin),
         ) {
@@ -402,7 +428,7 @@ fun StartScreen(
                     }
                 }
             }
-            AllAppsArrow(actions::openAppList, Modifier.align(Alignment.End).padding(top = 20.dp, bottom = 16.dp))
+            Spacer(Modifier.height(dockBand))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
 
@@ -413,6 +439,32 @@ fun StartScreen(
                 .windowInsetsTopHeight(WindowInsets.statusBars)
                 .background(metro.background),
         )
+
+        // Dossier, menu ou tuile en édition : ils gardent tout l'écran.
+        val dockVisible = controller.openFolderId == null && controller.menuAt == null &&
+            controller.editingId == null && controller.dragId == null
+        if (dockVisible) {
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                DockBackdrop(gridLayer, viewportPx, Modifier.matchParentSize())
+                Column {
+                    Dock(
+                        apps = dockApps,
+                        cell = dockCell,
+                        gap = TileGap,
+                        env = env,
+                        backdrop = backdrop,
+                        turnstile = turnstile,
+                        launchAnimated = launchAnimated,
+                        onLaunch = actions::launch,
+                        onUnpin = actions::unpinFromDock,
+                        onMove = actions::moveInDock,
+                        onOpenAppList = actions::openAppList,
+                        modifier = Modifier.padding(horizontal = ScreenMargin, vertical = DockPadding),
+                    )
+                    Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                }
+            }
+        }
 
         openFolder?.let { folder ->
             FolderOverlay(
@@ -507,6 +559,32 @@ private fun BoxScope.AppFace(icon: IconLoader.TileIcon?, label: String, size: Ti
     }
     AppTileFront(icon, size, width, height)
     if (!size.compact) TileLabel(label, labelSize)
+}
+
+/**
+ * Fond du dock : la grille qui défile dessous, floutée. [viewportPx] place la copie : le dock est calé en bas de l'écran.
+ * ponytail: sous API 31 (pas de RenderEffect), une bande sombre translucide remplace le flou.
+ */
+@Composable
+private fun DockBackdrop(grid: GraphicsLayer, viewportPx: Float, modifier: Modifier) {
+    val metro = LocalMetro.current
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        Box(modifier.background(metro.background.copy(alpha = 0.85f)))
+        return
+    }
+    Box(
+        modifier
+            .graphicsLayer {
+                val r = DockBlur.toPx()
+                renderEffect = BlurEffect(r, r, TileMode.Clamp)
+                clip = true
+            }
+            .drawBehind {
+                drawRect(metro.background)
+                translate(top = size.height - viewportPx) { drawLayer(grid) }
+                drawRect(metro.background, alpha = 0.35f)
+            },
+    )
 }
 
 /**

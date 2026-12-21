@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.tilelauncher.data.AppEntry
+import com.tilelauncher.data.AppKey
 import com.tilelauncher.data.ShortcutRef
 import com.tilelauncher.data.TileSize
 import com.tilelauncher.ui.tile.ShortcutMenuActions
@@ -216,6 +217,7 @@ private fun LauncherRoot(
         val pinned by viewModel.pinnedKeys.collectAsState()
         val dock by viewModel.dock.collectAsState()
         val docked = remember(dock) { dock.filterNotNullTo(HashSet()) }
+        val dockApps by viewModel.dockApps.collectAsState()
         val background by viewModel.background.collectAsState()
         val iconPacks by viewModel.iconPacks.collectAsState()
         val resumes by resumeCount.collectAsState()
@@ -242,6 +244,9 @@ private fun LauncherRoot(
         }
         val importNova = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let(viewModel::importNova)
+        }
+        val importNovaDock = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            uri?.let { viewModel.importNova(it, dockOnly = true) }
         }
         val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
 
@@ -355,6 +360,8 @@ private fun LauncherRoot(
                 override fun openAppList() {
                     scope.launch { pager.animateScrollToPage(PAGE_APPS) }
                 }
+                override fun unpinFromDock(key: AppKey) = viewModel.unpinFromDock(key)
+                override fun moveInDock(from: Int, to: Int) = viewModel.moveInDock(from, to)
                 override fun openSettings() {
                     settingsOpen = true
                 }
@@ -391,6 +398,7 @@ private fun LauncherRoot(
                             env = env,
                             lifecycleEvents = lifecycleEvents,
                             canUndoTidy = canUndoTidy,
+                            dockApps = dockApps,
                             turnstile = turnstile,
                             launchAnimated = ::launchAnimated,
                             actions = actions,
@@ -432,6 +440,7 @@ private fun LauncherRoot(
                     onExport = { exportFile.launch("tile-launcher-layout.json") },
                     onImport = { importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                     onImportNova = { importNova.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                    onImportNovaDock = { importNovaDock.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                 )
             }
 
