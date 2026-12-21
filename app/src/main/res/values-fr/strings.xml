@@ -89,6 +89,12 @@
     <string name="remove">supprimer</string>
     <string name="parallax">parallaxe</string>
     <string name="parallax_detail">le fond glisse quand vous faites défiler</string>
+    <string name="gradient">dégradé</string>
+    <string name="gradient_detail">deux couleurs qui apparaissent à travers vos vignettes</string>
+    <string name="gradient_from">couleur de départ</string>
+    <string name="gradient_to">couleur d\'arrivée</string>
+    <string name="gradient_vertical">de haut en bas</string>
+    <string name="gradient_horizontal">de gauche à droite</string>
     <string name="toggle_on">Activé</string>
     <string name="toggle_off">Désactivé</string>
     <string name="granted_on">activé</string>

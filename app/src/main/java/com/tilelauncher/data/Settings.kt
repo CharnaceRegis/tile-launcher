@@ -15,6 +15,11 @@ data class LauncherSettings(
     /** Bumped whenever the background image file changes; 0 means no background. */
     val backgroundVersion: Long = 0,
     val parallax: Boolean = true,
+    /** Dégradé à deux couleurs vu à travers les tuiles ; l'emporte sur la photo, qui reste en réserve. */
+    val gradient: Boolean = false,
+    val gradientFrom: Int = 0xFF1BA1E2.toInt(),
+    val gradientTo: Int = 0xFFAA00FF.toInt(),
+    val gradientVertical: Boolean = true,
     val iconStyle: IconStyle = IconStyle.GLYPH,
     val iconPack: String? = null,
     val onboarded: Boolean = false,
@@ -38,6 +43,10 @@ class SettingsRepository(context: Context) {
         theme = enumOr(prefs.getString("theme", null), ThemeMode.DARK),
         backgroundVersion = prefs.getLong("backgroundVersion", 0),
         parallax = prefs.getBoolean("parallax", true),
+        gradient = prefs.getBoolean("gradient", false),
+        gradientFrom = prefs.getInt("gradientFrom", LauncherSettings().gradientFrom),
+        gradientTo = prefs.getInt("gradientTo", LauncherSettings().gradientTo),
+        gradientVertical = prefs.getBoolean("gradientVertical", true),
         iconStyle = enumOr(prefs.getString("iconStyle", null), IconStyle.GLYPH),
         iconPack = prefs.getString("iconPack", null),
         onboarded = prefs.getBoolean("onboarded", false),
@@ -49,6 +58,10 @@ class SettingsRepository(context: Context) {
             .putString("theme", s.theme.name)
             .putLong("backgroundVersion", s.backgroundVersion)
             .putBoolean("parallax", s.parallax)
+            .putBoolean("gradient", s.gradient)
+            .putInt("gradientFrom", s.gradientFrom)
+            .putInt("gradientTo", s.gradientTo)
+            .putBoolean("gradientVertical", s.gradientVertical)
             .putString("iconStyle", s.iconStyle.name)
             .putString("iconPack", s.iconPack)
             .putBoolean("onboarded", s.onboarded)
@@ -61,12 +74,20 @@ class SettingsRepository(context: Context) {
             .put("accent", s.accent)
             .put("theme", s.theme.name)
             .put("parallax", s.parallax)
+            .put("gradient", s.gradient)
+            .put("gradientFrom", s.gradientFrom)
+            .put("gradientTo", s.gradientTo)
+            .put("gradientVertical", s.gradientVertical)
             .put("iconStyle", s.iconStyle.name)
 
         fun fromJson(o: JSONObject, base: LauncherSettings) = base.copy(
             accent = o.optInt("accent", base.accent),
             theme = enumOr(o.optString("theme"), base.theme),
             parallax = o.optBoolean("parallax", base.parallax),
+            gradient = o.optBoolean("gradient", base.gradient),
+            gradientFrom = o.optInt("gradientFrom", base.gradientFrom),
+            gradientTo = o.optInt("gradientTo", base.gradientTo),
+            gradientVertical = o.optBoolean("gradientVertical", base.gradientVertical),
             iconStyle = enumOr(o.optString("iconStyle"), base.iconStyle),
         )
 

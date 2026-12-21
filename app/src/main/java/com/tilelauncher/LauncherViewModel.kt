@@ -308,7 +308,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     backgroundFile.outputStream().use { cropped.compress(Bitmap.CompressFormat.JPEG, 90, it) }
                 }.isSuccess
             }
-            if (ok) updateSettings { it.copy(backgroundVersion = System.currentTimeMillis()) }
+            // Choisir une photo, c'est vouloir la photo : le dégradé s'efface.
+            if (ok) updateSettings { it.copy(backgroundVersion = System.currentTimeMillis(), gradient = false) }
             else toast(app.getString(R.string.toast_bad_picture))
         }
     }

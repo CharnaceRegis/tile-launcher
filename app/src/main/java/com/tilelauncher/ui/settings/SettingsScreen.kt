@@ -136,17 +136,22 @@ private fun ThemePage(settings: LauncherSettings, onUpdate: ((LauncherSettings) 
         Choice(stringResource(mode.label), settings.theme == mode) { onUpdate { it.copy(theme = mode) } }
     }
     Section(stringResource(R.string.section_accent))
+    AccentSwatches(settings.accent) { c -> onUpdate { it.copy(accent = c) } }
+}
+
+/** Palette d'accents en pastilles, cinq par ligne ; [selected] est encadrée. */
+@Composable
+private fun AccentSwatches(selected: Int, onPick: (Int) -> Unit) {
     Accents.all.chunked(5).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { (name, color) ->
-                val selected = settings.accent == color.toArgb()
                 Box(
                     Modifier
                         .weight(1f)
                         .aspectRatio(1f)
                         .background(color)
-                        .then(if (selected) Modifier.border(3.dp, LocalMetro.current.foreground) else Modifier)
-                        .clickable { onUpdate { it.copy(accent = color.toArgb()) } },
+                        .then(if (selected == color.toArgb()) Modifier.border(3.dp, LocalMetro.current.foreground) else Modifier)
+                        .clickable { onPick(color.toArgb()) },
                 ) {
                     Text(stringResource(name), color = Color.White, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomStart).padding(4.dp))
                 }
@@ -170,8 +175,18 @@ private fun StartPage(
         MetroButton(stringResource(R.string.choose), onPickBackground)
         if (settings.backgroundVersion != 0L) MetroButton(stringResource(R.string.remove), onClearBackground)
     }
-    if (settings.backgroundVersion != 0L) {
+    // Le dégradé l'emporte sur la photo : la parallaxe ne sert alors à rien.
+    if (settings.backgroundVersion != 0L && !settings.gradient) {
         Toggle(stringResource(R.string.parallax), stringResource(R.string.parallax_detail), settings.parallax) { on -> onUpdate { it.copy(parallax = on) } }
+    }
+    Toggle(stringResource(R.string.gradient), stringResource(R.string.gradient_detail), settings.gradient) { on -> onUpdate { it.copy(gradient = on) } }
+    if (settings.gradient) {
+        Text(stringResource(R.string.gradient_from), color = LocalMetro.current.subtle, fontSize = 15.sp)
+        AccentSwatches(settings.gradientFrom) { c -> onUpdate { it.copy(gradientFrom = c) } }
+        Text(stringResource(R.string.gradient_to), color = LocalMetro.current.subtle, fontSize = 15.sp)
+        AccentSwatches(settings.gradientTo) { c -> onUpdate { it.copy(gradientTo = c) } }
+        Choice(stringResource(R.string.gradient_vertical), settings.gradientVertical) { onUpdate { it.copy(gradientVertical = true) } }
+        Choice(stringResource(R.string.gradient_horizontal), !settings.gradientVertical) { onUpdate { it.copy(gradientVertical = false) } }
     }
 }
 

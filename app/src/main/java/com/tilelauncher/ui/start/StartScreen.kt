@@ -224,10 +224,17 @@ fun StartScreen(
         val geometry = remember(tiles, cellPx) { computeGeometry(tiles, cellPx, gapPx) }
         controller.bind(geometry, items, actions, haptics)
 
-        val backdrop = remember(background, settings.parallax, viewportPx) {
-            background?.let { img ->
-                val extra = (img.height - viewportPx).coerceAtLeast(0f)
-                Backdrop(img) { if (settings.parallax) (scrollState.value * 0.25f).coerceAtMost(extra) else 0f }
+        val backdrop = remember(background, settings, widthPx, viewportPx) {
+            when {
+                // Le dégradé est fixé à l'écran : en vertical il couvre la hauteur, en horizontal la largeur.
+                settings.gradient -> Backdrop.Gradient(
+                    Color(settings.gradientFrom), Color(settings.gradientTo), settings.gradientVertical,
+                    if (settings.gradientVertical) viewportPx else widthPx,
+                )
+                else -> background?.let { img ->
+                    val extra = (img.height - viewportPx).coerceAtLeast(0f)
+                    Backdrop.Image(img) { if (settings.parallax) (scrollState.value * 0.25f).coerceAtMost(extra) else 0f }
+                }
             }
         }
 

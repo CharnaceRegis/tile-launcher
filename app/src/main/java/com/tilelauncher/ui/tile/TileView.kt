@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
@@ -71,8 +72,20 @@ data class TileTransform(
     val liftFraction: Float = 0f,
 )
 
-/** Start background showing through tiles. [shift] is read at draw time so scrolling redraws without recomposing. */
-class Backdrop(val image: ImageBitmap, val shift: () -> Float)
+/** Start background showing through tiles. */
+sealed interface Backdrop {
+    /** Photo. [shift] is read at draw time so scrolling redraws without recomposing. */
+    class Image(val image: ImageBitmap, val shift: () -> Float) : Backdrop
+
+    /** Dégradé fixé à l'écran, sur [extent] px (hauteur ou largeur de la fenêtre selon [vertical]). */
+    class Gradient(val from: Color, val to: Color, val vertical: Boolean, val extent: Float) : Backdrop
+}
+
+/** Extrémités du dégradé dans le repère d'une tuile placée en [pos] dans la fenêtre. */
+internal fun gradientSpan(pos: Offset, extent: Float, vertical: Boolean): Pair<Offset, Offset> {
+    val start = Offset(-pos.x, -pos.y)
+    return start to if (vertical) start + Offset(0f, extent) else start + Offset(extent, 0f)
+}
 
 /**
  * The shell shared by every tile: background (accent or backdrop), press tilt,
@@ -147,9 +160,15 @@ private fun DrawScope.drawTileBackground(color: Color, backdrop: Backdrop?, coor
         drawRect(color)
         return
     }
+    val pos = coords.positionInWindow()
+    if (backdrop is Backdrop.Gradient) {
+        val (start, end) = gradientSpan(pos, backdrop.extent, backdrop.vertical)
+        drawRect(Brush.linearGradient(listOf(backdrop.from, backdrop.to), start, end))
+        return
+    }
+    backdrop as Backdrop.Image
     val img = backdrop.image
     val shift = backdrop.shift()
-    val pos = coords.positionInWindow()
     val w = size.width.toInt().coerceIn(1, img.width)
     val h = size.height.toInt().coerceIn(1, img.height)
     val sx = pos.x.toInt().coerceIn(0, img.width - w)
