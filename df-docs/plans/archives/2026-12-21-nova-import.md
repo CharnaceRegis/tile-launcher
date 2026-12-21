@@ -2,7 +2,7 @@
 assignee: CharnaceRegis
 created: 2026-12-21
 sensible: non
-status: in-progress
+status: implemented
 feature: nova-import
 spec: —
 adr: —
@@ -143,3 +143,19 @@ captures de rendu sont faites sur l'émulateur.
   absurde, déjà bornée et réparée, et l'exposition est la même que pour
   `importLayout`.
 - **Thème inchangé** : l'import Nova ne touche que les tuiles.
+
+## Retrospective
+
+### Divergences vs plan
+- `NovaItem.App` ne porte pas le profil : seul « personal » est importé, le
+  filtre se fait dans le parseur.
+- Une page aberrante (ligne ≥ `TilePlacement.MAX_ROWS`, calcul en Long) est
+  ignorée : cas non prévu au plan.
+
+### Découvertes
+- `optString` sur un null JSON vaut `""` avec org.json réel (tests unit) et
+  `"null"` sur Android. La garde `isNull("title")` ne se prouve donc pas en
+  unit (mutant resté vert) ; vérifiée au rendu (émulateur API 37) : dossier
+  `"title": null` importé sans titre, `component: null` ignoré.
+- Avec les applis de l'émulateur, les dossiers Nova réduits à une appli
+  installée deviennent des tuiles simples (`normalizeFolders`).
