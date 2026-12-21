@@ -79,6 +79,8 @@ data class Tile(
     /** Case du coin haut gauche ; -1 tant que la tuile n'a pas de place (enfant de dossier, place perdue). */
     val col: Int = -1,
     val row: Int = -1,
+    /** Couleur choisie (ARGB) ; null : couleur d'accent, ou photo de fond. */
+    val color: Int? = null,
 ) {
     val placed: Boolean get() = col >= 0 && row >= 0
 

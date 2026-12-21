@@ -357,6 +357,7 @@ private fun LauncherRoot(
                 override fun dropOnto(draggedId: Long, targetId: Long) = viewModel.dropOnto(draggedId, targetId)
                 override fun removeFromFolder(childId: Long) = viewModel.removeFromFolder(childId)
                 override fun rename(tileId: Long, title: String) = viewModel.rename(tileId, title)
+                override fun setColor(tileId: Long, color: Int?) = viewModel.setTileColor(tileId, color)
                 override fun openAppList() {
                     scope.launch { pager.animateScrollToPage(PAGE_APPS) }
                 }

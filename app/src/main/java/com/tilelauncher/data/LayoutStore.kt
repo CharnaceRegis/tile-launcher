@@ -33,6 +33,8 @@ class LayoutStore(context: Context) {
     }
 
     companion object {
+        private const val OPAQUE = 0xFF shl 24
+
         fun encode(tiles: List<Tile>): JSONArray {
             val array = JSONArray()
             tiles.forEach { t ->
@@ -46,6 +48,7 @@ class LayoutStore(context: Context) {
                             t.parentId?.let { put("parent", it) }
                             if (t.placed) put("col", t.col).put("row", t.row)
                             t.title?.let { put("title", it) }
+                            t.color?.let { put("color", it) }
                             t.widgetId?.let { put("widget", it) }
                             t.shortcut?.let { put("scPkg", it.packageName).put("scId", it.id).put("scUser", it.userSerial) }
                         }
@@ -80,6 +83,8 @@ class LayoutStore(context: Context) {
                 shortcut = shortcut,
                 col = o.optInt("col", -1),
                 row = o.optInt("row", -1),
+                // Toujours opaque : un fichier importé ne doit pas pouvoir rendre une tuile invisible.
+                color = if (o.has("color")) o.getInt("color") or OPAQUE else null,
             )
         }
     }

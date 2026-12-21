@@ -11,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -56,6 +57,12 @@ val SemiLight = FontWeight(350)
 
 /** Text and glyphs on tiles are white in both themes. */
 val OnTile = Color.White
+
+/** Blanc ou noir, le plus contrasté (WCAG) sur [color] : l'encre d'une tuile dont la couleur est choisie. */
+fun inkOn(color: Color): Color {
+    val l = color.luminance()
+    return if (1.05f / (l + 0.05f) >= (l + 0.05f) / 0.05f) Color.White else Color.Black
+}
 
 @Immutable
 data class MetroColors(

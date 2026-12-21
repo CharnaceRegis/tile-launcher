@@ -162,11 +162,14 @@ fun rememberTileIcon(app: AppEntry, iconLoader: IconLoader): IconLoader.TileIcon
     return icon
 }
 
+/** Seuls les glyphes monochromes prennent l'encre ; une icône en couleurs reste telle quelle. */
+fun IconLoader.TileIcon.tintedWith(ink: Color): ColorFilter? = if (tint == null) null else ColorFilter.tint(ink)
+
 @Composable
-fun BoxScope.TileLabel(text: String, fontSize: TextUnit) {
+fun BoxScope.TileLabel(text: String, fontSize: TextUnit, ink: Color = OnTile) {
     Text(
         text = text,
-        color = OnTile,
+        color = ink,
         fontSize = fontSize,
         fontWeight = SemiLight,
         maxLines = 1,
@@ -177,32 +180,32 @@ fun BoxScope.TileLabel(text: String, fontSize: TextUnit) {
 
 /** Tuile plate ([TileSize.flat]) : icône à gauche, nom à côté, centrés en hauteur. */
 @Composable
-fun BoxScope.FlatTileFace(icon: ImageBitmap?, iconFraction: Float, label: String, height: Dp, fontSize: TextUnit, tint: ColorFilter? = null) {
+fun BoxScope.FlatTileFace(icon: ImageBitmap?, iconFraction: Float, label: String, height: Dp, fontSize: TextUnit, tint: ColorFilter? = null, ink: Color = OnTile) {
     Row(
         Modifier.align(Alignment.CenterStart).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         icon?.let { Image(it, null, Modifier.size(height * iconFraction), colorFilter = tint) }
-        Text(text = label, color = OnTile, fontSize = fontSize, fontWeight = SemiLight, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text = label, color = ink, fontSize = fontSize, fontWeight = SemiLight, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 /** Icon front of an app tile. */
 @Composable
-fun BoxScope.AppTileFront(icon: IconLoader.TileIcon?, size: TileSize, width: Dp, height: Dp) {
+fun BoxScope.AppTileFront(icon: IconLoader.TileIcon?, size: TileSize, width: Dp, height: Dp, ink: Color = OnTile) {
     val shortSide = min(width.value, height.value)
     val fraction = when {
         size.compact -> if (icon?.glyph == true) 0.72f else 0.6f
         icon?.glyph == true -> 0.5f
         else -> 0.4f
     }
-    icon?.let { Image(it.bitmap, null, Modifier.align(Alignment.Center).size((shortSide * fraction).dp), colorFilter = it.tint) }
+    icon?.let { Image(it.bitmap, null, Modifier.align(Alignment.Center).size((shortSide * fraction).dp), colorFilter = it.tintedWith(ink)) }
 }
 
 /** Folder tile: miniature tiles of what's inside. */
 @Composable
-fun BoxScope.FolderTileContent(children: List<StartItem.App>, size: TileSize, iconLoader: IconLoader) {
+fun BoxScope.FolderTileContent(children: List<StartItem.App>, size: TileSize, iconLoader: IconLoader, ink: Color = OnTile) {
     // Environ trois miniatures pour deux cases de large ; une tuile d'une case de large n'a pas de
     // nom, ses miniatures descendent jusqu'en bas (2 par case).
     val (columns, rows) = when {
@@ -227,7 +230,7 @@ fun BoxScope.FolderTileContent(children: List<StartItem.App>, size: TileSize, ic
                     ) {
                         if (child != null) {
                             rememberTileIcon(child.app, iconLoader)?.let {
-                                Image(it.bitmap, null, Modifier.align(Alignment.Center).fillMaxSize(if (it.glyph) 0.75f else 0.6f), colorFilter = it.tint)
+                                Image(it.bitmap, null, Modifier.align(Alignment.Center).fillMaxSize(if (it.glyph) 0.75f else 0.6f), colorFilter = it.tintedWith(ink))
                             }
                         }
                     }

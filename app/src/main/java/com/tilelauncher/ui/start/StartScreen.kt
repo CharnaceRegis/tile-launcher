@@ -97,10 +97,14 @@ import com.tilelauncher.ui.tile.AppTileFront
 import com.tilelauncher.ui.tile.Backdrop
 import com.tilelauncher.ui.tile.FlatTileFace
 import com.tilelauncher.ui.tile.FolderTileContent
+import com.tilelauncher.data.Tile
+import com.tilelauncher.ui.theme.OnTile
+import com.tilelauncher.ui.theme.inkOn
 import com.tilelauncher.ui.tile.TileFrame
 import com.tilelauncher.ui.tile.TileLabel
 import com.tilelauncher.ui.tile.TileTransform
 import com.tilelauncher.ui.tile.rememberTileIcon
+import com.tilelauncher.ui.tile.tintedWith
 import com.tilelauncher.widgets.WidgetView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharedFlow
@@ -131,6 +135,8 @@ interface StartActions {
     fun dropOnto(draggedId: Long, targetId: Long)
     fun removeFromFolder(childId: Long)
     fun rename(tileId: Long, title: String)
+    /** [color] en ARGB, null pour la couleur par défaut. */
+    fun setColor(tileId: Long, color: Int?)
     fun openAppList()
     fun unpinFromDock(key: AppKey)
     fun moveInDock(from: Int, to: Int)
@@ -176,6 +182,7 @@ fun StartScreen(
     var renameId by remember { mutableStateOf<Long?>(null) }
     var moreMenuOpen by remember { mutableStateOf(false) }
     var sizeMenuOpen by remember { mutableStateOf(false) }
+    var styleMenuOpen by remember { mutableStateOf(false) }
     val gridLayer = rememberGraphicsLayer()
 
     BackHandler(enabled = controller.editingId != null || controller.openFolderId != null) { controller.exitEdit() }
@@ -386,6 +393,21 @@ fun StartScreen(
                             onDismiss = { sizeMenuOpen = false },
                         )
                     }
+                    // Un widget dessine lui-même son fond.
+                    if (selected !is StartItem.Widget) {
+                        Box(Modifier.offset { at(selectedRect.left, selectedRect.top) }.zIndex(3f)) {
+                            EditButton(EditGlyph.STYLE, onClick = { styleMenuOpen = true })
+                            StylePicker(
+                                expanded = styleMenuOpen,
+                                current = selected.tile.color,
+                                onPick = {
+                                    styleMenuOpen = false
+                                    actions.setColor(selected.tile.id, it)
+                                },
+                                onDismiss = { styleMenuOpen = false },
+                            )
+                        }
+                    }
                     // Une appli sans raccourci n'a rien à mettre dans ce menu : pas de bouton.
                     val hasMore by produceState(false, selected) {
                         value = selected is StartItem.Folder || (selected is StartItem.App && env.shortcutMenu.load(selected.app).isNotEmpty())
@@ -512,33 +534,35 @@ private fun StartTile(
     labelSize: TextUnit,
     onTap: (Rect?) -> Unit,
 ) {
-    val accent = LocalMetro.current.accent
+    val color = item.tile.fill()
+    val ink = item.tile.ink()
+    val shownBackdrop = backdrop.takeIf { item.tile.color == null }
     val size = item.tile.size
     when (item) {
         is StartItem.App -> {
             val icon = rememberTileIcon(item.app, env.iconLoader)
-            TileFrame(widthDp, heightDp, accent, backdrop, transform, !editing, onTap) {
-                AppFace(icon, item.app.label, size, widthDp, heightDp, labelSize)
+            TileFrame(widthDp, heightDp, color, shownBackdrop, transform, !editing, onTap) {
+                AppFace(icon, item.app.label, size, widthDp, heightDp, labelSize, ink)
             }
         }
         is StartItem.Folder -> {
-            TileFrame(widthDp, heightDp, accent, backdrop, transform, !editing, onTap) {
-                FolderTileContent(item.children, size, env.iconLoader)
+            TileFrame(widthDp, heightDp, color, shownBackdrop, transform, !editing, onTap) {
+                FolderTileContent(item.children, size, env.iconLoader, ink)
                 // Plat : les miniatures prennent la hauteur, le nom n'a plus de place.
-                if (!size.compact && !size.flat) TileLabel(item.tile.title ?: stringResource(R.string.folder), labelSize)
+                if (!size.compact && !size.flat) TileLabel(item.tile.title ?: stringResource(R.string.folder), labelSize, ink)
             }
         }
         is StartItem.Shortcut -> {
             val icon by produceState<ImageBitmap?>(null, item.ref) {
                 value = withContext(Dispatchers.IO) { env.shortcutIcon(item.ref) }
             }
-            TileFrame(widthDp, heightDp, accent, backdrop, transform, !editing, onTap) {
+            TileFrame(widthDp, heightDp, color, shownBackdrop, transform, !editing, onTap) {
                 if (size.flat) {
-                    FlatTileFace(icon, 0.5f, item.label, heightDp, labelSize)
+                    FlatTileFace(icon, 0.5f, item.label, heightDp, labelSize, ink = ink)
                 } else {
                     val shortSide = minOf(widthDp.value, heightDp.value)
                     icon?.let { Image(it, null, Modifier.align(Alignment.Center).size((shortSide * if (size.compact) 0.6f else 0.42f).dp)) }
-                    if (!size.compact) TileLabel(item.label, labelSize)
+                    if (!size.compact) TileLabel(item.label, labelSize, ink)
                 }
             }
         }
@@ -550,15 +574,21 @@ private fun StartTile(
     }
 }
 
+/** Fond de la tuile : sa couleur choisie, sinon l'accent. */
+@Composable
+private fun Tile.fill(): Color = color?.let(::Color) ?: LocalMetro.current.accent
+
+private fun Tile.ink(): Color = color?.let { inkOn(Color(it)) } ?: OnTile
+
 /** Face d'une tuile d'application : nom sous l'icône, à côté sur une tuile plate, absent sur une case de large. */
 @Composable
-private fun BoxScope.AppFace(icon: IconLoader.TileIcon?, label: String, size: TileSize, width: Dp, height: Dp, labelSize: TextUnit) {
+private fun BoxScope.AppFace(icon: IconLoader.TileIcon?, label: String, size: TileSize, width: Dp, height: Dp, labelSize: TextUnit, ink: Color) {
     if (size.flat) {
-        FlatTileFace(icon?.bitmap, if (icon?.glyph == true) 0.6f else 0.5f, label, height, labelSize, icon?.tint)
+        FlatTileFace(icon?.bitmap, if (icon?.glyph == true) 0.6f else 0.5f, label, height, labelSize, icon?.tintedWith(ink), ink)
         return
     }
-    AppTileFront(icon, size, width, height)
-    if (!size.compact) TileLabel(label, labelSize)
+    AppTileFront(icon, size, width, height, ink)
+    if (!size.compact) TileLabel(label, labelSize, ink)
 }
 
 /**
@@ -665,10 +695,15 @@ private fun FolderOverlay(
                                 },
                         ) {
                             val icon = rememberTileIcon(child.app, env.iconLoader)
-                            TileFrame(w, h, metro.accent, backdrop, turn, true, { bounds -> launchAnimated(child.tile.id) { actions.launch(child.app, bounds) } }) {
-                                AppFace(icon, child.app.label, childSize, w, h, LabelSize)
+                            var styleOpen by remember { mutableStateOf(false) }
+                            TileFrame(w, h, child.tile.fill(), backdrop.takeIf { child.tile.color == null }, turn, true, { bounds -> launchAnimated(child.tile.id) { actions.launch(child.app, bounds) } }) {
+                                AppFace(icon, child.app.label, childSize, w, h, LabelSize, child.tile.ink())
                             }
                             DropdownMenu(expanded = controller.childMenuId == child.tile.id, onDismissRequest = { controller.childMenuId = null }) {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.customize)) }, onClick = {
+                                    controller.childMenuId = null
+                                    styleOpen = true
+                                })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.remove_from_folder)) }, onClick = {
                                     controller.childMenuId = null
                                     actions.removeFromFolder(child.tile.id)
@@ -678,6 +713,15 @@ private fun FolderOverlay(
                                     actions.unpin(child.tile.id)
                                 })
                             }
+                            StylePicker(
+                                expanded = styleOpen,
+                                current = child.tile.color,
+                                onPick = {
+                                    styleOpen = false
+                                    actions.setColor(child.tile.id, it)
+                                },
+                                onDismiss = { styleOpen = false },
+                            )
                         }
                     }
                 }

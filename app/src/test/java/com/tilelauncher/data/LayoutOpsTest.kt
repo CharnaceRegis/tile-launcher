@@ -109,4 +109,12 @@ class LayoutOpsTest {
         assertEquals(listOf(1L, 2L, 3L, 4L), LayoutOps.topLevel(out).map { it.id })
         assertEquals(listOf(5L, 6L, 7L, 8L), out.filter { it.parentId != null }.map { it.id })
     }
+
+    @Test
+    fun colorChangesOnlyTheTargetAndCanBeReset() {
+        val tiles = listOf(folder(1), app(2, parent = 1), app(3, parent = 1), app(4))
+        val colored = LayoutOps.setColor(tiles, id = 3, color = 0xFFA4C400.toInt())
+        assertEquals(listOf(null, null, 0xFFA4C400.toInt(), null), colored.map { it.color })
+        assertEquals(tiles, LayoutOps.setColor(colored, id = 3, color = null))
+    }
 }

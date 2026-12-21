@@ -91,4 +91,21 @@ class LayoutStoreTest {
         assertEquals(LayoutOps.MAX_TILES, restore(tiles.dropLast(1)).size)
         assertThrows(IllegalArgumentException::class.java) { restore(tiles) }
     }
+
+    @Test
+    fun colorSurvivesSavingAndIsNullWhenAbsent() {
+        val tiles = listOf(
+            Tile(id = 1, kind = TileKind.FOLDER, color = 0xFFA4C400.toInt()),
+            Tile(id = 2, kind = TileKind.FOLDER),
+        )
+        val saved = LayoutStore.encode(tiles).toString()
+        assertEquals(tiles, LayoutStore.decode(JSONArray(saved)))
+        assertFalse(JSONArray(saved).getJSONObject(1).has("color"))
+    }
+
+    @Test
+    fun transparentColorIsReadOpaque() {
+        val out = LayoutStore.decode(JSONArray("""[{"id": 1, "kind": "FOLDER", "size": "MEDIUM", "color": 255}]"""))
+        assertEquals(0xFF0000FF.toInt(), out.single().color)
+    }
 }

@@ -197,6 +197,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun dropOnto(draggedId: Long, targetId: Long) = updateTiles { tiles, _ -> LayoutOps.dropOnto(tiles, draggedId, targetId) }
     fun removeFromFolder(childId: Long) = updateTiles { tiles, _ -> LayoutOps.removeFromFolder(tiles, childId) }
     fun rename(tileId: Long, title: String) = updateTiles { tiles, _ -> LayoutOps.rename(tiles, tileId, title) }
+    fun setTileColor(tileId: Long, color: Int?) = updateTiles { tiles, _ -> LayoutOps.setColor(tiles, tileId, color) }
 
     fun unpin(tileId: Long) {
         val removed = layout.update(asShown { tiles, _ -> LayoutOps.remove(tiles, tileId) })

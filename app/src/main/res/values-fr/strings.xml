@@ -20,6 +20,8 @@
     <string name="unpin">désépingler</string>
     <string name="name_folder">nommer le dossier</string>
     <string name="tile_size">%1$d sur %2$d</string>
+    <string name="customize">personnaliser</string>
+    <string name="default_color">couleur par défaut</string>
 
     <!-- Liste d'applis -->
     <string name="search">rechercher</string>

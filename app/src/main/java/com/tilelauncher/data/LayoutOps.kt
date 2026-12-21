@@ -37,6 +37,10 @@ object LayoutOps {
     fun rename(tiles: List<Tile>, id: Long, title: String): List<Tile> =
         tiles.map { if (it.id == id) it.copy(title = title.trim().ifEmpty { null }) else it }
 
+    /** [color] en ARGB ; null rend la couleur d'accent. */
+    fun setColor(tiles: List<Tile>, id: Long, color: Int?): List<Tile> =
+        tiles.map { if (it.id == id) it.copy(color = color) else it }
+
     /**
      * Drops app tile [draggedId] onto [targetId]. Onto a folder it joins the folder; onto
      * another app tile the two become a new folder with the target's place and size.
