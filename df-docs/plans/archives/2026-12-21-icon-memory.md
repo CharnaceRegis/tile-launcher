@@ -2,7 +2,7 @@
 assignee: CharnaceRegis
 created: 2026-12-21
 sensible: non
-status: in-progress
+status: implemented
 feature: icon-memory
 spec: —
 adr: —
@@ -112,3 +112,26 @@ le paquet ; vider aussi l'autre profil coûte un rechargement, pas une erreur.
 **Branche** `perf/icon-memory` depuis `feat/static-tiles-base` (non mergée) :
 *Pourquoi* : `TileView`/`StartScreen` y ont changé ; partir de `main` ferait
 des conflits. La PR se base sur `feat/static-tiles-base`.
+
+## Retrospective
+
+### Divergences vs plan
+- La colonne « Graphics » de `dumpsys meminfo` vaut 0 avant comme après sur
+  l'émulateur API 37 : les bitmaps sont comptés dans le Native Heap, ligne
+  « Bitmap (malloced) ». La baisse se lit donc sur ces deux relevés.
+
+### Decouvertes
+- Mesures (émulateur Medium_Phone_API_37.0, 44 activités, style GLYPH, liste
+  défilée de bout en bout, médiane de 3 passages) :
+
+  | Relevé (Ko) | Avant | Après | Écart |
+  |-------------|-------|-------|-------|
+  | Native Heap PSS | 18303 | 14315 | −22 % |
+  | Bitmap (malloced) RSS | 6452 | 2483 | −62 % |
+  | TOTAL PSS | 59992 | 55961 | −7 % |
+
+- Un mutant sans `colorFilter` dans `AppTileFront` affiche des glyphes noirs :
+  Compose dessine un masque ALPHA_8 non teinté en noir.
+- `adb install -r` pendant que le launcher est l'appli d'accueil : un NPE dans
+  `ActivityThread.handleBindApplication`, sans frame de l'appli. Le système
+  relance l'accueil pendant le remplacement de l'APK ; le launcher repart seul.
