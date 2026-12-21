@@ -611,9 +611,11 @@ private fun FolderOverlay(
     val topInset = WindowInsets.statusBars.getTop(density)
     val bottomInset = WindowInsets.navigationBars.getBottom(density)
     // Les enfants sont rangés en flux, sur la même grille que l'accueil.
-    val geometry = remember(folder.children, cellPx) {
-        val packing = packTiles(folder.children.map { it.tile.size })
-        computeGeometry(folder.children.mapIndexed { i, child -> child.tile.copy(col = packing.placements[i].col, row = packing.placements[i].row) }, cellPx, gapPx)
+    // La taille enregistrée des enfants ne sert pas ici : elle leur revient à la sortie du dossier.
+    val childSize = folder.tile.size.folderChild
+    val geometry = remember(folder.children, childSize, cellPx) {
+        val packing = packTiles(folder.children.map { childSize })
+        computeGeometry(folder.children.mapIndexed { i, child -> child.tile.copy(size = childSize, col = packing.placements[i].col, row = packing.placements[i].row) }, cellPx, gapPx)
     }
     Box(
         Modifier
@@ -664,7 +666,7 @@ private fun FolderOverlay(
                         ) {
                             val icon = rememberTileIcon(child.app, env.iconLoader)
                             TileFrame(w, h, metro.accent, backdrop, turn, true, { bounds -> launchAnimated(child.tile.id) { actions.launch(child.app, bounds) } }) {
-                                AppFace(icon, child.app.label, child.tile.size, w, h, LabelSize)
+                                AppFace(icon, child.app.label, childSize, w, h, LabelSize)
                             }
                             DropdownMenu(expanded = controller.childMenuId == child.tile.id, onDismissRequest = { controller.childMenuId = null }) {
                                 DropdownMenuItem(text = { Text(stringResource(R.string.remove_from_folder)) }, onClick = {

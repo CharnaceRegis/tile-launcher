@@ -36,6 +36,9 @@ enum class TileSize(val w: Int, val h: Int) {
 
     /** Une case de haut sur plusieurs de large : le nom n'a pas la place sous l'icône, il va à côté. */
     val flat: Boolean get() = h == 1 && w > 1
+
+    /** Taille des applis d'un dossier ouvert, d'après celle de sa tuile : toujours carrées, 2x2 au plus. */
+    val folderChild: TileSize get() = if (w >= 2 && h >= 2) MEDIUM else SMALL
 }
 
 enum class TileKind {

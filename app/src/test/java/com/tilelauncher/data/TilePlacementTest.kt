@@ -12,6 +12,13 @@ import kotlin.random.Random
 class TilePlacementTest {
 
     @Test
+    fun folderChildrenFollowFolderSize() {
+        val medium = TileSize.entries.filter { it.folderChild == MEDIUM }
+        assertEquals(listOf(MEDIUM, WIDE, TileSize.LARGE, TileSize.W3H2), medium)
+        assertTrue((TileSize.entries - medium.toSet()).all { it.folderChild == SMALL })
+    }
+
+    @Test
     fun mediumsFillTwoPerRow() {
         val p = packTiles(listOf(MEDIUM, MEDIUM, MEDIUM), columns = 4)
         assertEquals(listOf(Placement(0, 0, 2, 2), Placement(2, 0, 2, 2), Placement(0, 2, 2, 2)), p.placements)
