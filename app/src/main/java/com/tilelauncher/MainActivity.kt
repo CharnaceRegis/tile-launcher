@@ -426,6 +426,8 @@ private fun LauncherRoot(
                         )
                         PAGE_APPS -> AppListScreen(
                             apps = apps,
+                            settings = settings,
+                            background = background,
                             pinned = pinned,
                             docked = docked,
                             query = query,

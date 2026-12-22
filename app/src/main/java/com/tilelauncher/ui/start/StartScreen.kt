@@ -99,7 +99,7 @@ import com.tilelauncher.ui.theme.OnTile
 import com.tilelauncher.ui.theme.inkOn
 import com.tilelauncher.ui.tile.AppTileFront
 import com.tilelauncher.ui.tile.Backdrop
-import com.tilelauncher.ui.tile.cloudLayout
+import com.tilelauncher.ui.tile.rememberBackdrop
 import com.tilelauncher.ui.tile.FlatTileFace
 import com.tilelauncher.ui.tile.FolderTileContent
 import com.tilelauncher.ui.tile.TileFrame
@@ -226,19 +226,7 @@ fun StartScreen(
         val geometry = remember(tiles, cellPx) { computeGeometry(tiles, cellPx, gapPx) }
         controller.bind(geometry, items, actions, haptics)
 
-        val backdrop = remember(background, settings, widthPx, viewportPx) {
-            when {
-                // Le dégradé est fixé à l'écran : les tuiles en montrent chacune leur portion.
-                settings.gradient -> Backdrop.Gradient(
-                    Color(settings.gradientFrom), Color(settings.gradientTo), settings.gradientStyle,
-                    Size(widthPx, viewportPx), cloudLayout(settings.gradientSeed),
-                )
-                else -> background?.let { img ->
-                    val extra = (img.height - viewportPx).coerceAtLeast(0f)
-                    Backdrop.Image(img) { if (settings.parallax) (scrollState.value * 0.25f).coerceAtMost(extra) else 0f }
-                }
-            }
-        }
+        val backdrop = rememberBackdrop(background, settings, Size(widthPx, viewportPx)) { scrollState.value }
 
         // Grouping needs a long rest over the target, so tiles merely crossed by the drag don't merge.
         // Compté en temps réel : une animation serait instantanée quand le système coupe les animations.

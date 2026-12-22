@@ -1,10 +1,15 @@
 package com.tilelauncher.ui.applist
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.stringResource
 import android.graphics.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import com.tilelauncher.data.LauncherSettings
+import com.tilelauncher.ui.tile.Backdrop
 import com.tilelauncher.ui.tile.ShortcutMenuActions
 import com.tilelauncher.ui.tile.ShortcutMenuItems
 import androidx.activity.compose.BackHandler
@@ -71,6 +76,8 @@ import com.tilelauncher.R
 import com.tilelauncher.data.IconLoader
 import com.tilelauncher.ui.theme.LocalMetro
 import com.tilelauncher.ui.theme.OnTile
+import com.tilelauncher.ui.tile.backdropSquare
+import com.tilelauncher.ui.tile.rememberBackdrop
 import com.tilelauncher.ui.tile.rememberTileIcon
 import com.tilelauncher.ui.theme.SemiLight
 import com.tilelauncher.ui.theme.Selawik
@@ -103,6 +110,8 @@ private sealed interface ListRow {
 @Composable
 fun AppListScreen(
     apps: List<AppEntry>,
+    settings: LauncherSettings,
+    background: ImageBitmap?,
     pinned: Set<AppKey>,
     docked: Set<AppKey>,
     query: String,
@@ -138,7 +147,10 @@ fun AppListScreen(
         rows.withIndex().mapNotNull { (i, r) -> (r as? ListRow.Header)?.let { it.letter to i } }.toMap()
     }
 
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val screen = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+        // La liste n'a pas de parallaxe : la photo reste immobile derrière les carrés.
+        val backdrop = rememberBackdrop(background, settings, screen) { 0 }
         Column(Modifier.fillMaxSize()) {
             Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             Row(
@@ -173,11 +185,13 @@ fun AppListScreen(
                         when (row) {
                             is ListRow.Header -> LetterTile(
                                 letter = row.letter,
+                                backdrop = backdrop,
                                 onClick = { jumpOpen = true },
                                 modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
                             )
                             is ListRow.App -> AppRow(
                                 app = row.app,
+                                backdrop = backdrop,
                                 isPinned = row.app.key in pinned,
                                 isDocked = row.app.key in docked,
                                 iconLoader = iconLoader,
@@ -199,6 +213,7 @@ fun AppListScreen(
             BackHandler { jumpOpen = false }
             JumpGrid(
                 available = headerIndex.keys,
+                backdrop = backdrop,
                 onPick = { letter ->
                     jumpOpen = false
                     headerIndex[letter]?.let { scope.launch { listState.scrollToItem(it) } }
@@ -254,12 +269,12 @@ private fun SearchBox(query: String, onQueryChange: (String) -> Unit, onGo: () -
 }
 
 @Composable
-private fun LetterTile(letter: Char, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun LetterTile(letter: Char, backdrop: Backdrop?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val metro = LocalMetro.current
     Box(
         modifier
             .size(LetterTileSize)
-            .background(metro.accent)
+            .backdropSquare(metro.accent, backdrop)
             .clickable(onClick = onClick),
     ) {
         Text(
@@ -275,6 +290,7 @@ private fun LetterTile(letter: Char, onClick: () -> Unit, modifier: Modifier = M
 @Composable
 private fun AppRow(
     app: AppEntry,
+    backdrop: Backdrop?,
     isPinned: Boolean,
     isDocked: Boolean,
     iconLoader: IconLoader,
@@ -304,7 +320,7 @@ private fun AppRow(
                 )
                 .padding(horizontal = 16.dp, vertical = 6.dp),
         ) {
-            Box(Modifier.size(LetterTileSize).onGloballyPositioned { iconCoords[0] = it }.background(metro.accent)) {
+            Box(Modifier.size(LetterTileSize).onGloballyPositioned { iconCoords[0] = it }.backdropSquare(metro.accent, backdrop)) {
                 icon?.let {
                     Image(
                         bitmap = it.bitmap,
@@ -339,7 +355,7 @@ private fun AppRow(
 
 /** Full-screen a–z grid; letters with no apps are greyed out. */
 @Composable
-private fun JumpGrid(available: Set<Char>, onPick: (Char) -> Unit, onDismiss: () -> Unit) {
+private fun JumpGrid(available: Set<Char>, backdrop: Backdrop?, onPick: (Char) -> Unit, onDismiss: () -> Unit) {
     val metro = LocalMetro.current
     Box(
         Modifier
@@ -361,7 +377,7 @@ private fun JumpGrid(available: Set<Char>, onPick: (Char) -> Unit, onDismiss: ()
                 Box(
                     Modifier
                         .aspectRatio(1f)
-                        .background(if (enabled) metro.accent else metro.chrome)
+                        .then(if (enabled) Modifier.backdropSquare(metro.accent, backdrop) else Modifier.background(metro.chrome))
                         .clickable(enabled = enabled) { onPick(letter) },
                 ) {
                     Text(

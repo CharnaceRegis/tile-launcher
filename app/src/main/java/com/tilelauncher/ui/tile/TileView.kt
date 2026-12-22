@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import com.tilelauncher.data.AppEntry
 import com.tilelauncher.data.IconLoader
 import com.tilelauncher.data.GradientStyle
+import com.tilelauncher.data.LauncherSettings
 import com.tilelauncher.data.StartItem
 import com.tilelauncher.data.TileSize
 import com.tilelauncher.ui.theme.OnTile
@@ -91,6 +92,34 @@ sealed interface Backdrop {
         /** Les nuées sont peintes une fois : empiler un dégradé radial par tache dans chaque tuile saccade. */
         val cloudImage: ImageBitmap? = if (style == GradientStyle.CLOUDS) paintClouds(from, to, screen, clouds) else null
     }
+}
+
+/**
+ * Le fond vu à travers les carrés d'un écran de taille [screen] : dégradé, sinon photo, sinon rien.
+ * [scroll] ne sert qu'à la parallaxe de la photo.
+ */
+@Composable
+fun rememberBackdrop(background: ImageBitmap?, settings: LauncherSettings, screen: Size, scroll: () -> Int): Backdrop? =
+    remember(background, settings, screen) {
+        when {
+            // Le dégradé est fixé à l'écran : les tuiles en montrent chacune leur portion.
+            settings.gradient -> Backdrop.Gradient(
+                Color(settings.gradientFrom), Color(settings.gradientTo), settings.gradientStyle,
+                screen, cloudLayout(settings.gradientSeed),
+            )
+            else -> background?.let { img ->
+                val extra = (img.height - screen.height).coerceAtLeast(0f)
+                Backdrop.Image(img) { if (settings.parallax) (scroll() * 0.25f).coerceAtMost(extra) else 0f }
+            }
+        }
+    }
+
+/** Un carré hors tuile (liste des applis) qui montre le même fond qu'elles. */
+@Composable
+fun Modifier.backdropSquare(color: Color, backdrop: Backdrop?): Modifier {
+    var position by remember { mutableStateOf<Offset?>(null) }
+    return onGloballyPositioned { position = it.positionInWindow() }
+        .drawBehind { drawTileBackground(color, backdrop, if (backdrop == null) null else position) }
 }
 
 /** Tache d'une nuée : centre en fractions de l'écran, rayon en fraction de sa largeur. */
