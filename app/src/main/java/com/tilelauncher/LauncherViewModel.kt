@@ -86,7 +86,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val startItems: StateFlow<List<StartItem>> = combine(tiles.filterNotNull(), repository.apps) { tiles, apps ->
         val byKey = apps.associateBy { it.key }
         // Une tuile revenue avec son application peut avoir perdu sa place entre-temps.
-        resolve(TilePlacement.settle(tiles, hiddenIds(tiles, byKey)), byKey)
+        resolve(shown(tiles, hiddenIds(tiles, byKey)), byKey)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val pinnedKeys: StateFlow<Set<AppKey>> = tiles.filterNotNull()
@@ -154,8 +154,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    private fun hiddenIds(tiles: List<Tile>, byKey: Map<AppKey, AppEntry>): Set<Long> =
-        LayoutOps.topLevel(tiles).mapTo(HashSet()) { it.id } - resolve(tiles, byKey).mapTo(HashSet()) { it.tile.id }
+    private fun hiddenIds(tiles: List<Tile>, byKey: Map<AppKey, AppEntry>): Set<Long> {
+        val top = LayoutOps.topLevel(tiles).mapTo(HashSet()) { it.id } - resolve(tiles, byKey).mapTo(HashSet()) { it.tile.id }
+        // Les applis absentes d'un dossier ne comptent pas non plus pour sa taille.
+        return top + tiles.filter { it.parentId != null && it.app !in byKey }.map { it.id }
+    }
+
+    /** La disposition telle que l'accueil la montre : places réglées, petits dossiers agrandis. */
+    private fun shown(tiles: List<Tile>, hidden: Set<Long>): List<Tile> =
+        LayoutOps.sizeFolders(TilePlacement.settle(tiles, hidden), hidden)
 
     // --- Apps ---
 
@@ -211,7 +218,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Applies [transform] to the layout as shown on Start, along with the ids of its hidden tiles. */
     private fun asShown(transform: (List<Tile>, Set<Long>) -> List<Tile>): (List<Tile>) -> List<Tile> = { tiles ->
         val hidden = hiddenIds(tiles, apps.value.associateBy { it.key })
-        LayoutOps.sizeFolders(transform(TilePlacement.settle(tiles, hidden), hidden), hidden)
+        LayoutOps.sizeFolders(transform(shown(tiles, hidden), hidden), hidden)
     }
 
     /** Frees what removed tiles held: widget ids, shortcut pins and cached icons. */

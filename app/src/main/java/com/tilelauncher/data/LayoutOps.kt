@@ -39,7 +39,7 @@ object LayoutOps {
 
     /** Agrandit en 2x2 les dossiers 1x1 d'au plus [SMALL_FOLDER_APPS] applis, et rend leur 1x1 à ceux qui en ont plus. */
     fun sizeFolders(tiles: List<Tile>, hidden: Set<Long> = emptySet()): List<Tile> {
-        val childCount = tiles.filter { it.parentId != null }.groupingBy { it.parentId!! }.eachCount()
+        val childCount = tiles.filter { it.parentId != null && it.id !in hidden }.groupingBy { it.parentId!! }.eachCount()
         return tiles.filter { it.kind == TileKind.FOLDER }.fold(tiles) { out, folder ->
             val few = (childCount[folder.id] ?: 0) <= SMALL_FOLDER_APPS
             when {

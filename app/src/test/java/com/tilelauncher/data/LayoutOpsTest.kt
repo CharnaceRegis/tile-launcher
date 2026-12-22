@@ -29,6 +29,13 @@ class LayoutOpsTest {
     }
 
     @Test
+    fun hiddenAppsDoNotCountTowardsFolderSize() {
+        val out = LayoutOps.sizeFolders(smallFolder(apps = 3), hidden = setOf(4L))
+        assertEquals(TileSize.MEDIUM, out.first().size)
+        assertTrue(out.first().grown)
+    }
+
+    @Test
     fun smallFolderWithMoreAppsStaysSmall() {
         val tiles = smallFolder(apps = 3)
         assertEquals(tiles, LayoutOps.sizeFolders(tiles))
