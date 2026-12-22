@@ -11,6 +11,9 @@ object LayoutOps {
 
     private const val MAX_ID = 1L shl 53
 
+    /** Jusqu'à ce nombre d'applis, un dossier 1x1 s'affiche en 2x2. */
+    const val SMALL_FOLDER_APPS = 2
+
     fun nextId(tiles: List<Tile>): Long = (tiles.maxOfOrNull { it.id } ?: 0) + 1
 
     fun topLevel(tiles: List<Tile>): List<Tile> = tiles.filter { it.parentId == null }
@@ -31,7 +34,21 @@ object LayoutOps {
     /** Changes a top-level tile's size: shifted left if it would overflow, then pushing what it covers. */
     fun resize(tiles: List<Tile>, id: Long, size: TileSize, hidden: Set<Long> = emptySet()): List<Tile> {
         val tile = tiles.firstOrNull { it.id == id } ?: return tiles
-        return TilePlacement.place(tiles.map { if (it.id == id) it.copy(size = size) else it }, id, tile.col, tile.row, hidden)
+        return TilePlacement.place(tiles.map { if (it.id == id) it.copy(size = size, grown = false) else it }, id, tile.col, tile.row, hidden)
+    }
+
+    /** Agrandit en 2x2 les dossiers 1x1 d'au plus [SMALL_FOLDER_APPS] applis, et rend leur 1x1 à ceux qui en ont plus. */
+    fun sizeFolders(tiles: List<Tile>, hidden: Set<Long> = emptySet()): List<Tile> {
+        val childCount = tiles.filter { it.parentId != null }.groupingBy { it.parentId!! }.eachCount()
+        return tiles.filter { it.kind == TileKind.FOLDER }.fold(tiles) { out, folder ->
+            val few = (childCount[folder.id] ?: 0) <= SMALL_FOLDER_APPS
+            when {
+                few && folder.size == TileSize.SMALL ->
+                    resize(out, folder.id, TileSize.MEDIUM, hidden).map { if (it.id == folder.id) it.copy(grown = true) else it }
+                !few && folder.grown -> resize(out, folder.id, TileSize.SMALL, hidden)
+                else -> out
+            }
+        }
     }
 
     fun rename(tiles: List<Tile>, id: Long, title: String): List<Tile> =
@@ -90,7 +107,7 @@ object LayoutOps {
             when {
                 t.kind == TileKind.FOLDER -> when (childCount[t.id] ?: 0) {
                     0 -> Unit
-                    1 -> out += tiles.first { it.parentId == t.id }.copy(parentId = null, size = t.size, col = t.col, row = t.row)
+                    1 -> out += tiles.first { it.parentId == t.id }.copy(parentId = null, size = if (t.grown) TileSize.SMALL else t.size, col = t.col, row = t.row)
                     else -> out += t
                 }
                 t.parentId == null -> out += t
@@ -114,7 +131,7 @@ object LayoutOps {
                 parentId = t.parentId?.takeIf { t.kind == TileKind.APP && it in folderIds },
             )
         }
-        val settled = TilePlacement.settle(normalizeFolders(sound))
+        val settled = sizeFolders(TilePlacement.settle(normalizeFolders(sound)))
         // Une tuile posée tout en bas peut repousser les autres au-delà du plafond : tout est alors rangé.
         return if (settled.any { it.row + it.size.h > TilePlacement.MAX_ROWS }) TilePlacement.pack(settled) else settled
     }

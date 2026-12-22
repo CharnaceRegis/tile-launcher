@@ -1,6 +1,8 @@
 package com.tilelauncher.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -13,6 +15,43 @@ class LayoutOpsTest {
     private fun folder(id: Long) = Tile(id = id, kind = TileKind.FOLDER)
 
     private fun List<Tile>.shape() = map { Triple(it.id, it.kind, it.parentId) }
+
+    private fun smallFolder(apps: Int, grown: Boolean = false, size: TileSize = TileSize.SMALL) =
+        listOf(folder(1).copy(size = size, col = 0, row = 0, grown = grown)) + (1..apps).map { app(1L + it, parent = 1) }
+
+    @Test
+    fun smallFolderWithFewAppsGrowsAndPushesNeighbours() {
+        val neighbour = app(9).copy(size = TileSize.SMALL, col = 1, row = 0)
+        val out = LayoutOps.sizeFolders(smallFolder(apps = 2) + neighbour)
+        assertEquals(TileSize.MEDIUM, out.first().size)
+        assertTrue(out.first().grown)
+        assertFalse(TilePlacement.overlaps(out.first(), out.last()))
+    }
+
+    @Test
+    fun smallFolderWithMoreAppsStaysSmall() {
+        val tiles = smallFolder(apps = 3)
+        assertEquals(tiles, LayoutOps.sizeFolders(tiles))
+    }
+
+    @Test
+    fun grownFolderGoesBackToSmallWithAThirdApp() {
+        val out = LayoutOps.sizeFolders(smallFolder(apps = 3, grown = true, size = TileSize.MEDIUM))
+        assertEquals(TileSize.SMALL, out.first().size)
+        assertFalse(out.first().grown)
+    }
+
+    @Test
+    fun folderSizedByHandIsLeftAlone() {
+        val tiles = smallFolder(apps = 5, size = TileSize.MEDIUM)
+        assertEquals(tiles, LayoutOps.sizeFolders(tiles))
+    }
+
+    @Test
+    fun grownFolderDissolvesIntoASmallTile() {
+        val out = LayoutOps.removeFromFolder(smallFolder(apps = 2, grown = true, size = TileSize.MEDIUM), childId = 2)
+        assertEquals(TileSize.SMALL, out.first { it.id == 3L }.size)
+    }
 
     @Test
     fun dropOntoAppCreatesFolderInTargetsPlace() {

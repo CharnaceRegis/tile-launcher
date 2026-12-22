@@ -78,6 +78,8 @@ data class Tile(
     val row: Int = -1,
     /** Couleur choisie (ARGB) ; null : couleur d'accent, ou photo de fond. */
     val color: Int? = null,
+    /** Dossier 1x1 affiché en 2x2 tant qu'il tient peu d'applis ; il reprend sa taille au-delà. */
+    val grown: Boolean = false,
 ) {
     val placed: Boolean get() = col >= 0 && row >= 0
 

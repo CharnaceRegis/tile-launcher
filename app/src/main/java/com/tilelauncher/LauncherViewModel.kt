@@ -211,7 +211,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Applies [transform] to the layout as shown on Start, along with the ids of its hidden tiles. */
     private fun asShown(transform: (List<Tile>, Set<Long>) -> List<Tile>): (List<Tile>) -> List<Tile> = { tiles ->
         val hidden = hiddenIds(tiles, apps.value.associateBy { it.key })
-        transform(TilePlacement.settle(tiles, hidden), hidden)
+        LayoutOps.sizeFolders(transform(TilePlacement.settle(tiles, hidden), hidden), hidden)
     }
 
     /** Frees what removed tiles held: widget ids, shortcut pins and cached icons. */

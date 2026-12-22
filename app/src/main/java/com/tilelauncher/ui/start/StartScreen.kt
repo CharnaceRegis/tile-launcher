@@ -83,6 +83,7 @@ import com.tilelauncher.data.AppKey
 import com.tilelauncher.data.GRID_COLUMNS
 import com.tilelauncher.data.IconLoader
 import com.tilelauncher.data.LauncherSettings
+import com.tilelauncher.data.LayoutOps
 import com.tilelauncher.data.StartItem
 import com.tilelauncher.data.ShortcutRef
 import com.tilelauncher.data.Tile
@@ -384,7 +385,12 @@ fun StartScreen(
                         SizePicker(
                             expanded = sizeMenuOpen,
                             current = selected.tile.size,
-                            sizes = selected.tile.kind.sizes,
+                            // Un dossier de si peu d'applis reviendrait aussitôt en 2x2 : le 1x1 n'est pas proposé.
+                            sizes = if (selected is StartItem.Folder && selected.children.size <= LayoutOps.SMALL_FOLDER_APPS) {
+                                selected.tile.kind.sizes - TileSize.SMALL
+                            } else {
+                                selected.tile.kind.sizes
+                            },
                             onPick = {
                                 sizeMenuOpen = false
                                 actions.resize(selected.tile.id, it)
