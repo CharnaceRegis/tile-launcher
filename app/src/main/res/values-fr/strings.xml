@@ -140,4 +140,5 @@
     <string name="toast_cant_open_info">Impossible d\'ouvrir les infos de l\'appli</string>
     <string name="toast_cant_uninstall">Impossible de désinstaller %s</string>
     <string name="toast_shortcut_gone">Ce raccourci n\'est plus disponible</string>
+    <string name="all_apps">Toutes les applis</string>
 </resources>

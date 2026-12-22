@@ -138,4 +138,5 @@
     <string name="toast_cant_open_info">Couldn\'t open app info</string>
     <string name="toast_cant_uninstall">Couldn\'t uninstall %s</string>
     <string name="toast_shortcut_gone">That shortcut isn\'t available any more</string>
+    <string name="all_apps">All apps</string>
 </resources>

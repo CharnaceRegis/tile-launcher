@@ -1,6 +1,7 @@
 package com.tilelauncher.ui.settings
 
 import com.tilelauncher.R
+import com.tilelauncher.ui.MetroButton
 import androidx.compose.ui.res.stringResource
 import android.app.role.RoleManager
 import android.content.Context
@@ -42,7 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -307,20 +307,6 @@ private fun Toggle(label: String, detail: String?, checked: Boolean, onChange: (
                 )
             }
         }
-    }
-}
-
-@Composable
-fun MetroButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, filled: Boolean = false) {
-    val metro = LocalMetro.current
-    Box(
-        modifier
-            .then(if (filled) Modifier.background(metro.accent) else Modifier)
-            .border(2.dp, if (filled) metro.accent else metro.foreground)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 8.dp),
-    ) {
-        Text(text, fontSize = 17.sp, color = if (filled) Color.White else metro.foreground)
     }
 }
 

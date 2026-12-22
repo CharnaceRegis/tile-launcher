@@ -1,6 +1,7 @@
 package com.tilelauncher.ui.settings
 
 import com.tilelauncher.R
+import com.tilelauncher.ui.MetroButton
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
