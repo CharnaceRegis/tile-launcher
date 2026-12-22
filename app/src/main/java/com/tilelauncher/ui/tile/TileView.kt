@@ -362,7 +362,9 @@ fun BoxScope.FolderTileContent(children: List<StartItem.App>, size: TileSize, ic
             contentAlignment = Alignment.Center,
         ) {
             val cell = min((maxWidth - gap * (columns - 1)) / columns, (maxHeight - gap * (rows - 1)) / rows)
-            FolderMinis(children, columns, rows, gap, Modifier.width(cell * columns + gap * (columns - 1)), iconLoader, ink)
+            // La taille vient de la grille entière, mais les lignes vides ne sont pas dessinées : le reste se centre.
+            val filled = ((children.size + columns - 1) / columns).coerceAtMost(rows)
+            FolderMinis(children, columns, filled, gap, Modifier.width(cell * columns + gap * (columns - 1)), iconLoader, ink)
         }
         return
     }
