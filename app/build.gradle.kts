@@ -1,7 +1,13 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// La clé de signature et son mot de passe restent hors du dépôt. Sans ce fichier, la release n'est pas signée.
+val signingFile = File(System.getProperty("user.home"), ".tile-launcher/signing.properties")
+val signing = signingFile.takeIf { it.isFile }?.let { f -> Properties().apply { f.inputStream().use(::load) } }
 
 android {
     namespace = "com.tilelauncher"
@@ -15,9 +21,23 @@ android {
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        signing?.let { p ->
+            create("release") {
+                storeFile = File(p.getProperty("storeFile"))
+                storePassword = p.getProperty("storePassword")
+                keyAlias = p.getProperty("keyAlias")
+                keyPassword = p.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
