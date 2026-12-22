@@ -5,7 +5,6 @@
     <string name="cancel">annuler</string>
     <string name="done">terminé</string>
     <string name="undo">annuler</string>
-    <string name="folder">dossier</string>
     <string name="pin_to_start">épingler à l\'accueil</string>
     <string name="pin_to_dock">épingler au dock</string>
     <string name="unpin_from_dock">retirer du dock</string>

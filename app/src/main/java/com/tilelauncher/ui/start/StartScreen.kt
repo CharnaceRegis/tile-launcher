@@ -552,7 +552,8 @@ private fun StartTile(
             TileFrame(widthDp, heightDp, color, shownBackdrop, transform, !editing, onTap) {
                 FolderTileContent(item.children, size, env.iconLoader, ink)
                 // Plat : les miniatures prennent la hauteur, le nom n'a plus de place.
-                if (!size.compact && !size.flat) TileLabel(item.tile.title ?: stringResource(R.string.folder), labelSize, ink)
+                val title = item.tile.title
+                if (title != null && !size.compact && !size.flat) TileLabel(title, labelSize, ink)
             }
         }
         is StartItem.Shortcut -> {
@@ -678,12 +679,15 @@ private fun FolderOverlay(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = ScreenMargin, vertical = PanelPadding),
         ) {
-            Text(
-                folder.tile.title ?: stringResource(R.string.folder),
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Light,
-                modifier = Modifier.height(PanelTitle).pointerInput(Unit) { detectTapGestures(onTap = { onRename() }) },
-            )
+            // Sans nom, pas de titre : on nomme alors le dossier par son menu (appui long).
+            folder.tile.title?.let { title ->
+                Text(
+                    title,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Light,
+                    modifier = Modifier.height(PanelTitle).pointerInput(Unit) { detectTapGestures(onTap = { onRename() }) },
+                )
+            }
             Box(Modifier.fillMaxWidth().height(with(density) { geometry.height.toDp() })) {
                 folder.children.forEach { child ->
                     val rect = geometry.rects.getValue(child.tile.id)
