@@ -538,10 +538,11 @@ private fun StartTile(
         }
         is StartItem.Folder -> {
             TileFrame(widthDp, heightDp, color, shownBackdrop, transform, !editing, onTap) {
-                FolderTileContent(item.children, size, env.iconLoader, ink)
                 // Plat : les miniatures prennent la hauteur, le nom n'a plus de place.
-                val title = item.tile.title
-                if (title != null && !size.compact && !size.flat) TileLabel(title, labelSize, ink)
+                val title = item.tile.title?.takeIf { !size.compact && !size.flat }
+                val labelHeight = if (title == null) 0.dp else with(LocalDensity.current) { labelSize.toDp() } * 1.4f + 5.dp
+                FolderTileContent(item.children, size, env.iconLoader, ink, labelHeight)
+                if (title != null) TileLabel(title, labelSize, ink)
             }
         }
         is StartItem.Shortcut -> {

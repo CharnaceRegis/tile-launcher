@@ -1,6 +1,9 @@
 package com.tilelauncher.ui.tile
 
 import android.graphics.Rect
+import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.max
+import com.tilelauncher.data.folderGrid
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -12,6 +15,7 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -19,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -325,19 +330,33 @@ fun BoxScope.AppTileFront(icon: IconLoader.TileIcon?, size: TileSize, width: Dp,
     icon?.let { Image(it.bitmap, null, Modifier.align(Alignment.Center).size((shortSide * fraction).dp), colorFilter = it.tintedWith(ink)) }
 }
 
-/** Folder tile: miniature tiles of what's inside. */
+/** Folder tile: miniature tiles of what's inside. [labelHeight] : place à laisser au nom en bas. */
 @Composable
-fun BoxScope.FolderTileContent(children: List<StartItem.App>, size: TileSize, iconLoader: IconLoader, ink: Color = OnTile) {
-    // Environ trois miniatures pour deux cases de large ; une tuile d'une case de large n'a pas de
-    // nom, ses miniatures descendent jusqu'en bas (2 par case).
-    val (columns, rows) = when {
-        size == TileSize.LARGE -> 6 to 5
-        size.compact -> 2 to 2 * size.h
-        else -> (size.w * 3 + 1) / 2 to size.h
+fun BoxScope.FolderTileContent(children: List<StartItem.App>, size: TileSize, iconLoader: IconLoader, ink: Color = OnTile, labelHeight: Dp = 0.dp) {
+    if (size.w >= 2 && size.h >= 2) {
+        val (columns, rows) = folderGrid(size, children.size)
+        val gap = 4.dp
+        BoxWithConstraints(
+            Modifier.fillMaxSize().padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = max(8.dp, labelHeight)),
+            contentAlignment = Alignment.Center,
+        ) {
+            val cell = min((maxWidth - gap * (columns - 1)) / columns, (maxHeight - gap * (rows - 1)) / rows)
+            FolderMinis(children, columns, rows, gap, Modifier.width(cell * columns + gap * (columns - 1)), iconLoader, ink)
+        }
+        return
     }
+    // Petits dossiers : grille fixe. Une tuile d'une case de large n'a pas de nom, ses miniatures
+    // descendent jusqu'en bas (2 par case).
+    val (columns, rows) = if (size.compact) 2 to 2 * size.h else (size.w * 3 + 1) / 2 to size.h
     val gap = if (size.compact) 2.dp else 4.dp
+    val modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().padding(if (size.compact) 4.dp else 8.dp)
+    FolderMinis(children, columns, rows, gap, modifier, iconLoader, ink)
+}
+
+@Composable
+private fun FolderMinis(children: List<StartItem.App>, columns: Int, rows: Int, gap: Dp, modifier: Modifier, iconLoader: IconLoader, ink: Color) {
     Column(
-        Modifier.align(Alignment.TopStart).fillMaxWidth().padding(if (size.compact) 4.dp else 8.dp),
+        modifier,
         verticalArrangement = Arrangement.spacedBy(gap),
     ) {
         for (r in 0 until rows) {
