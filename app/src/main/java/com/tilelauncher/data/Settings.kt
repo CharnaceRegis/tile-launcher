@@ -9,6 +9,8 @@ enum class ThemeMode { DARK, LIGHT, SYSTEM }
 
 enum class IconStyle { GLYPH, COLOR }
 
+enum class GradientStyle { VERTICAL, HORIZONTAL, CLOUDS }
+
 data class LauncherSettings(
     val accent: Int = 0xFF0050EF.toInt(),
     val theme: ThemeMode = ThemeMode.DARK,
@@ -19,7 +21,9 @@ data class LauncherSettings(
     val gradient: Boolean = false,
     val gradientFrom: Int = 0xFF1BA1E2.toInt(),
     val gradientTo: Int = 0xFFAA00FF.toInt(),
-    val gradientVertical: Boolean = true,
+    val gradientStyle: GradientStyle = GradientStyle.VERTICAL,
+    /** Disposition des taches en mode nuées. */
+    val gradientSeed: Int = 0,
     val iconStyle: IconStyle = IconStyle.GLYPH,
     val iconPack: String? = null,
     val onboarded: Boolean = false,
@@ -46,7 +50,8 @@ class SettingsRepository(context: Context) {
         gradient = prefs.getBoolean("gradient", false),
         gradientFrom = prefs.getInt("gradientFrom", LauncherSettings().gradientFrom),
         gradientTo = prefs.getInt("gradientTo", LauncherSettings().gradientTo),
-        gradientVertical = prefs.getBoolean("gradientVertical", true),
+        gradientStyle = enumOr(prefs.getString("gradientStyle", null), GradientStyle.VERTICAL),
+        gradientSeed = prefs.getInt("gradientSeed", 0),
         iconStyle = enumOr(prefs.getString("iconStyle", null), IconStyle.GLYPH),
         iconPack = prefs.getString("iconPack", null),
         onboarded = prefs.getBoolean("onboarded", false),
@@ -61,7 +66,8 @@ class SettingsRepository(context: Context) {
             .putBoolean("gradient", s.gradient)
             .putInt("gradientFrom", s.gradientFrom)
             .putInt("gradientTo", s.gradientTo)
-            .putBoolean("gradientVertical", s.gradientVertical)
+            .putString("gradientStyle", s.gradientStyle.name)
+            .putInt("gradientSeed", s.gradientSeed)
             .putString("iconStyle", s.iconStyle.name)
             .putString("iconPack", s.iconPack)
             .putBoolean("onboarded", s.onboarded)
@@ -77,7 +83,8 @@ class SettingsRepository(context: Context) {
             .put("gradient", s.gradient)
             .put("gradientFrom", s.gradientFrom)
             .put("gradientTo", s.gradientTo)
-            .put("gradientVertical", s.gradientVertical)
+            .put("gradientStyle", s.gradientStyle.name)
+            .put("gradientSeed", s.gradientSeed)
             .put("iconStyle", s.iconStyle.name)
 
         fun fromJson(o: JSONObject, base: LauncherSettings) = base.copy(
@@ -87,7 +94,8 @@ class SettingsRepository(context: Context) {
             gradient = o.optBoolean("gradient", base.gradient),
             gradientFrom = o.optInt("gradientFrom", base.gradientFrom),
             gradientTo = o.optInt("gradientTo", base.gradientTo),
-            gradientVertical = o.optBoolean("gradientVertical", base.gradientVertical),
+            gradientStyle = enumOr(o.optString("gradientStyle"), base.gradientStyle),
+            gradientSeed = o.optInt("gradientSeed", base.gradientSeed),
             iconStyle = enumOr(o.optString("iconStyle"), base.iconStyle),
         )
 

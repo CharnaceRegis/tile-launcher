@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tilelauncher.data.GradientStyle
 import com.tilelauncher.data.IconPackInfo
 import com.tilelauncher.data.IconStyle
 import com.tilelauncher.data.LauncherSettings
@@ -185,8 +186,17 @@ private fun StartPage(
         AccentSwatches(settings.gradientFrom) { c -> onUpdate { it.copy(gradientFrom = c) } }
         Text(stringResource(R.string.gradient_to), color = LocalMetro.current.subtle, fontSize = 15.sp)
         AccentSwatches(settings.gradientTo) { c -> onUpdate { it.copy(gradientTo = c) } }
-        Choice(stringResource(R.string.gradient_vertical), settings.gradientVertical) { onUpdate { it.copy(gradientVertical = true) } }
-        Choice(stringResource(R.string.gradient_horizontal), !settings.gradientVertical) { onUpdate { it.copy(gradientVertical = false) } }
+        GradientStyle.entries.forEach { style ->
+            val label = when (style) {
+                GradientStyle.VERTICAL -> R.string.gradient_vertical
+                GradientStyle.HORIZONTAL -> R.string.gradient_horizontal
+                GradientStyle.CLOUDS -> R.string.gradient_clouds
+            }
+            Choice(stringResource(label), settings.gradientStyle == style) { onUpdate { it.copy(gradientStyle = style) } }
+        }
+        if (settings.gradientStyle == GradientStyle.CLOUDS) {
+            MetroButton(stringResource(R.string.gradient_shuffle), { onUpdate { it.copy(gradientSeed = it.gradientSeed + 1) } })
+        }
     }
 }
 

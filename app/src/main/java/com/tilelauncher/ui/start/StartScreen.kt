@@ -51,6 +51,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.ImageBitmap
@@ -98,6 +99,7 @@ import com.tilelauncher.ui.theme.OnTile
 import com.tilelauncher.ui.theme.inkOn
 import com.tilelauncher.ui.tile.AppTileFront
 import com.tilelauncher.ui.tile.Backdrop
+import com.tilelauncher.ui.tile.cloudLayout
 import com.tilelauncher.ui.tile.FlatTileFace
 import com.tilelauncher.ui.tile.FolderTileContent
 import com.tilelauncher.ui.tile.TileFrame
@@ -226,10 +228,10 @@ fun StartScreen(
 
         val backdrop = remember(background, settings, widthPx, viewportPx) {
             when {
-                // Le dégradé est fixé à l'écran : en vertical il couvre la hauteur, en horizontal la largeur.
+                // Le dégradé est fixé à l'écran : les tuiles en montrent chacune leur portion.
                 settings.gradient -> Backdrop.Gradient(
-                    Color(settings.gradientFrom), Color(settings.gradientTo), settings.gradientVertical,
-                    if (settings.gradientVertical) viewportPx else widthPx,
+                    Color(settings.gradientFrom), Color(settings.gradientTo), settings.gradientStyle,
+                    Size(widthPx, viewportPx), cloudLayout(settings.gradientSeed),
                 )
                 else -> background?.let { img ->
                     val extra = (img.height - viewportPx).coerceAtLeast(0f)

@@ -32,12 +32,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -45,18 +50,22 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.tilelauncher.data.AppEntry
 import com.tilelauncher.data.IconLoader
+import com.tilelauncher.data.GradientStyle
 import com.tilelauncher.data.StartItem
 import com.tilelauncher.data.TileSize
 import com.tilelauncher.ui.theme.OnTile
 import com.tilelauncher.ui.theme.SemiLight
 import kotlin.math.min
+import kotlin.random.Random
 
 private const val MAX_TILT_DEGREES = 10f
 
@@ -77,8 +86,29 @@ sealed interface Backdrop {
     /** Photo. [shift] is read at draw time so scrolling redraws without recomposing. */
     class Image(val image: ImageBitmap, val shift: () -> Float) : Backdrop
 
-    /** Dégradé fixé à l'écran, sur [extent] px (hauteur ou largeur de la fenêtre selon [vertical]). */
-    class Gradient(val from: Color, val to: Color, val vertical: Boolean, val extent: Float) : Backdrop
+    /** Dégradé fixé à l'écran, de taille [screen] ; [clouds] ne sert qu'en mode nuées. */
+    class Gradient(val from: Color, val to: Color, val style: GradientStyle, val screen: Size, clouds: List<Cloud>) : Backdrop {
+        /** Les nuées sont peintes une fois : empiler un dégradé radial par tache dans chaque tuile saccade. */
+        val cloudImage: ImageBitmap? = if (style == GradientStyle.CLOUDS) paintClouds(from, to, screen, clouds) else null
+    }
+}
+
+/** Tache d'une nuée : centre en fractions de l'écran, rayon en fraction de sa largeur. */
+data class Cloud(val x: Float, val y: Float, val radius: Float, val isEnd: Boolean)
+
+private const val CLOUD_COUNT = 5
+
+/** Une tache par bande horizontale, pour qu'un tirage ne les entasse pas toutes au même endroit. */
+internal fun cloudLayout(seed: Int): List<Cloud> {
+    val random = Random(seed)
+    return List(CLOUD_COUNT) { i ->
+        Cloud(
+            x = random.nextFloat(),
+            y = (i + random.nextFloat()) / CLOUD_COUNT,
+            radius = 0.45f + 0.35f * random.nextFloat(),
+            isEnd = i % 2 == 0,
+        )
+    }
 }
 
 /** Extrémités du dégradé dans le repère d'une tuile placée en [pos] dans la fenêtre. */
@@ -105,6 +135,9 @@ fun TileFrame(
 ) {
     var press by remember { mutableStateOf<Offset?>(null) }
     val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    // La position est un état lu au dessin : une tuile déplacée sans être recomposée (balayage, défilement)
+    // redessine ainsi sa portion du fond. Sans fond, personne ne la lit.
+    var position by remember { mutableStateOf<Offset?>(null) }
     val currentOnTap by rememberUpdatedState(onTap)
     val currentTilt by rememberUpdatedState(tiltEnabled)
 
@@ -122,7 +155,10 @@ fun TileFrame(
     Box(
         modifier
             .size(width, height)
-            .onGloballyPositioned { coords[0] = it }
+            .onGloballyPositioned {
+                coords[0] = it
+                position = it.positionInWindow()
+            }
             .graphicsLayer {
                 rotationX = tiltX
                 rotationY = tiltY + transform.rotationY
@@ -134,7 +170,7 @@ fun TileFrame(
                 cameraDistance = 12 * density
                 clip = true
             }
-            .drawBehind { drawTileBackground(color, backdrop, coords[0]) }
+            .drawBehind { drawTileBackground(color, backdrop, if (backdrop == null) null else position) }
             // A tap is a release before the long-press timeout. Moves are never consumed, so the
             // grid's long-press drag (and scrolling) keep working; detectTapGestures would swallow them.
             .pointerInput(Unit) {
@@ -155,15 +191,13 @@ fun TileFrame(
     )
 }
 
-private fun DrawScope.drawTileBackground(color: Color, backdrop: Backdrop?, coords: LayoutCoordinates?) {
-    if (backdrop == null || coords == null || !coords.isAttached) {
+private fun DrawScope.drawTileBackground(color: Color, backdrop: Backdrop?, pos: Offset?) {
+    if (backdrop == null || pos == null) {
         drawRect(color)
         return
     }
-    val pos = coords.positionInWindow()
     if (backdrop is Backdrop.Gradient) {
-        val (start, end) = gradientSpan(pos, backdrop.extent, backdrop.vertical)
-        drawRect(Brush.linearGradient(listOf(backdrop.from, backdrop.to), start, end))
+        drawGradient(backdrop, pos)
         return
     }
     backdrop as Backdrop.Image
@@ -175,6 +209,41 @@ private fun DrawScope.drawTileBackground(color: Color, backdrop: Backdrop?, coor
     val sy = (pos.y + shift).toInt().coerceIn(0, img.height - h)
     drawImage(img, IntOffset(sx, sy), IntSize(w, h), dstSize = IntSize(size.width.toInt(), size.height.toInt()))
     drawRect(Color.Black, alpha = 0.15f)
+}
+
+private fun DrawScope.drawGradient(gradient: Backdrop.Gradient, pos: Offset) {
+    val clouds = gradient.cloudImage
+    if (clouds != null) {
+        clipRect {
+            translate(-pos.x, -pos.y) {
+                drawImage(clouds, dstSize = IntSize(gradient.screen.width.toInt(), gradient.screen.height.toInt()))
+            }
+        }
+        return
+    }
+    val vertical = gradient.style == GradientStyle.VERTICAL
+    val (start, end) = gradientSpan(pos, if (vertical) gradient.screen.height else gradient.screen.width, vertical)
+    drawRect(Brush.linearGradient(listOf(gradient.from, gradient.to), start, end))
+}
+
+// Les taches sont floues : une image réduite, agrandie au dessin, ne se voit pas.
+private const val CLOUD_SCALE = 8
+
+private fun paintClouds(from: Color, to: Color, screen: Size, clouds: List<Cloud>): ImageBitmap {
+    val image = ImageBitmap(
+        (screen.width.toInt() / CLOUD_SCALE).coerceAtLeast(1),
+        (screen.height.toInt() / CLOUD_SCALE).coerceAtLeast(1),
+    )
+    val size = Size(image.width.toFloat(), image.height.toFloat())
+    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), size) {
+        drawRect(from)
+        for (cloud in clouds) {
+            val color = if (cloud.isEnd) to else from
+            val center = Offset(cloud.x * size.width, cloud.y * size.height)
+            drawRect(Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), center, cloud.radius * size.width))
+        }
+    }
+    return image
 }
 
 // --- Tile contents ---

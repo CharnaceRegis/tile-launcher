@@ -95,6 +95,8 @@
     <string name="gradient_to">end color</string>
     <string name="gradient_vertical">top to bottom</string>
     <string name="gradient_horizontal">left to right</string>
+    <string name="gradient_clouds">clouds</string>
+    <string name="gradient_shuffle">another layout</string>
     <string name="toggle_on">On</string>
     <string name="toggle_off">Off</string>
     <string name="granted_on">on</string>
