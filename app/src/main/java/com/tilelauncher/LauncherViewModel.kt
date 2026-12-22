@@ -43,6 +43,7 @@ import com.tilelauncher.data.Tile
 import com.tilelauncher.data.TilePlacement
 import com.tilelauncher.data.TileKind
 import com.tilelauncher.data.TileSize
+import com.tilelauncher.data.sampleSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -342,12 +343,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private fun decode(uri: Uri, targetMax: Int): Bitmap =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(app.contentResolver, uri)) { decoder, info, _ ->
-                val longest = max(info.size.width, info.size.height)
-                if (longest > targetMax * 2) decoder.setTargetSampleSize(longest / (targetMax * 2).coerceAtLeast(1))
+                val sample = sampleSize(max(info.size.width, info.size.height), targetMax)
+                if (sample > 1) decoder.setTargetSampleSize(sample)
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             }
         } else {
-            app.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it) }
+            // Avant Android 9 : une première lecture pour les dimensions, une seconde sous-échantillonnée.
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            fun read() = app.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, options) }
+            read()
+            options.inSampleSize = sampleSize(max(options.outWidth, options.outHeight), targetMax)
+            options.inJustDecodeBounds = false
+            read()!!
         }
 
     private fun centerCrop(src: Bitmap, w: Int, h: Int): Bitmap {
