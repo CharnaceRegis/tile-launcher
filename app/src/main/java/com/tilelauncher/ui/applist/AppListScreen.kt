@@ -1,17 +1,6 @@
 package com.tilelauncher.ui.applist
 
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.res.stringResource
 import android.graphics.Rect
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
-import com.tilelauncher.data.LauncherSettings
-import com.tilelauncher.ui.tile.Backdrop
-import com.tilelauncher.ui.tile.ShortcutMenuActions
-import com.tilelauncher.ui.tile.ShortcutMenuItems
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -20,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,15 +32,13 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
-import com.tilelauncher.ui.start.Turnstile
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -60,27 +48,42 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tilelauncher.R
 import com.tilelauncher.data.AppEntry
 import com.tilelauncher.data.AppKey
-import com.tilelauncher.R
 import com.tilelauncher.data.IconLoader
+import com.tilelauncher.data.LauncherSettings
+import com.tilelauncher.ui.start.Turnstile
 import com.tilelauncher.ui.theme.LocalMetro
-import com.tilelauncher.ui.theme.OnTile
-import com.tilelauncher.ui.tile.backdropSquare
-import com.tilelauncher.ui.tile.rememberBackdrop
-import com.tilelauncher.ui.tile.rememberTileIcon
-import com.tilelauncher.ui.theme.SemiLight
 import com.tilelauncher.ui.theme.Selawik
+import com.tilelauncher.ui.theme.SemiLight
+import com.tilelauncher.ui.tile.Backdrop
+import com.tilelauncher.ui.tile.ShortcutMenuActions
+import com.tilelauncher.ui.tile.ShortcutMenuItems
+import com.tilelauncher.ui.tile.backdropSquare
+import com.tilelauncher.ui.tile.inkShadow
+import com.tilelauncher.ui.tile.rememberBackdrop
+import com.tilelauncher.ui.tile.squareInk
+import com.tilelauncher.ui.tile.rememberTileIcon
+import com.tilelauncher.ui.tile.tintedWith
 import kotlinx.coroutines.launch
 
 private const val JUMP_LETTERS = "#abcdefghijklmnopqrstuvwxyz"
@@ -279,7 +282,8 @@ private fun LetterTile(letter: Char, backdrop: Backdrop?, onClick: () -> Unit, m
     ) {
         Text(
             text = letter.toString(),
-            color = OnTile,
+            color = squareInk(metro.accent, backdrop),
+            style = LocalTextStyle.current.copy(shadow = inkShadow(backdrop)),
             fontSize = 30.sp,
             fontWeight = FontWeight.Light,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 5.dp, bottom = 0.dp),
@@ -326,7 +330,7 @@ private fun AppRow(
                         bitmap = it.bitmap,
                         contentDescription = null,
                         modifier = Modifier.align(Alignment.Center).size(if (it.glyph) 40.dp else 32.dp),
-                        colorFilter = it.tint,
+                        colorFilter = it.tintedWith(squareInk(metro.accent, backdrop)),
                     )
                 }
             }
@@ -382,7 +386,8 @@ private fun JumpGrid(available: Set<Char>, backdrop: Backdrop?, onPick: (Char) -
                 ) {
                     Text(
                         text = letter.toString(),
-                        color = if (enabled) OnTile else metro.subtle,
+                        color = if (enabled) squareInk(metro.accent, backdrop) else metro.subtle,
+                        style = LocalTextStyle.current.copy(shadow = inkShadow(backdrop).takeIf { enabled }),
                         fontSize = 40.sp,
                         fontWeight = FontWeight.Light,
                         modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp),

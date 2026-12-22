@@ -56,6 +56,7 @@ import com.tilelauncher.data.ThemeMode
 import com.tilelauncher.ui.theme.Accents
 import com.tilelauncher.ui.theme.LocalMetro
 import com.tilelauncher.ui.theme.SemiLight
+import com.tilelauncher.ui.theme.accentInk
 import java.util.Locale
 import kotlinx.coroutines.launch
 
@@ -154,7 +155,7 @@ private fun AccentSwatches(selected: Int, onPick: (Int) -> Unit) {
                         .then(if (selected == color.toArgb()) Modifier.border(3.dp, LocalMetro.current.foreground) else Modifier)
                         .clickable { onPick(color.toArgb()) },
                 ) {
-                    Text(stringResource(name), color = Color.White, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomStart).padding(4.dp))
+                    Text(stringResource(name), color = accentInk(color), fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomStart).padding(4.dp))
                 }
             }
         }

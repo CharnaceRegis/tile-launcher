@@ -1,9 +1,6 @@
 package com.tilelauncher.ui.tile
 
 import android.graphics.Rect
-import androidx.compose.ui.unit.min
-import androidx.compose.ui.unit.max
-import com.tilelauncher.data.folderGrid
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -24,8 +21,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +42,7 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -62,14 +62,19 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.min
 import com.tilelauncher.data.AppEntry
-import com.tilelauncher.data.IconLoader
 import com.tilelauncher.data.GradientStyle
+import com.tilelauncher.data.IconLoader
 import com.tilelauncher.data.LauncherSettings
 import com.tilelauncher.data.StartItem
 import com.tilelauncher.data.TileSize
+import com.tilelauncher.data.folderGrid
+import com.tilelauncher.ui.theme.ImageTextShadow
 import com.tilelauncher.ui.theme.OnTile
 import com.tilelauncher.ui.theme.SemiLight
+import com.tilelauncher.ui.theme.accentInk
 import kotlin.math.min
 import kotlin.random.Random
 
@@ -98,6 +103,16 @@ sealed interface Backdrop {
         val cloudImage: ImageBitmap? = if (style == GradientStyle.CLOUDS) paintClouds(from, to, screen, clouds) else null
     }
 }
+
+/** Encre sur ce fond : noire sur un dégradé clair d'un bout à l'autre, blanche sinon (photo comprise). */
+val Backdrop.ink: Color
+    get() = if (this is Backdrop.Gradient && accentInk(from) == Color.Black && accentInk(to) == Color.Black) Color.Black else OnTile
+
+/** Encre d'un carré à l'accent : derrière un fond, l'accent ne se voit pas. */
+fun squareInk(accent: Color, backdrop: Backdrop?): Color = backdrop?.ink ?: accentInk(accent)
+
+/** L'ombre ne sert qu'à un texte blanc posé sur un fond. */
+fun inkShadow(backdrop: Backdrop?): Shadow? = ImageTextShadow.takeIf { backdrop?.ink == OnTile }
 
 /**
  * Le fond vu à travers les carrés d'un écran de taille [screen] : dégradé, sinon photo, sinon rien.
@@ -221,8 +236,14 @@ fun TileFrame(
                     }
                 }
             },
-        content = content,
-    )
+    ) {
+        val shadow = inkShadow(backdrop)
+        if (shadow == null) {
+            content()
+        } else {
+            CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(shadow = shadow)) { content() }
+        }
+    }
 }
 
 private fun DrawScope.drawTileBackground(color: Color, backdrop: Backdrop?, pos: Offset?) {

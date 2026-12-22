@@ -39,6 +39,7 @@ import com.tilelauncher.data.AppKey
 import com.tilelauncher.data.DockOps
 import com.tilelauncher.data.TileSize
 import com.tilelauncher.ui.theme.LocalMetro
+import com.tilelauncher.ui.tile.squareInk
 import com.tilelauncher.ui.tile.AppTileFront
 import com.tilelauncher.ui.tile.Backdrop
 import com.tilelauncher.ui.tile.TileFrame
@@ -120,7 +121,7 @@ fun Dock(
                                     )
                                 },
                         ) {
-                            AppTileFront(icon, TileSize.SMALL, cell, cell)
+                            AppTileFront(icon, TileSize.SMALL, cell, cell, squareInk(accent, backdrop))
                         }
                         DropdownMenu(expanded = menuFor == i, onDismissRequest = { menuFor = null }) {
                             DropdownMenuItem(text = { Text(stringResource(R.string.unpin_from_dock)) }, onClick = {
