@@ -236,19 +236,36 @@ private fun StartPage(
                 onUpdate { if (from) it.copy(gradientFrom = c) else it.copy(gradientTo = c) }
             }
         }
+        // La vague n'est pas un style à part : c'est une option des deux sens.
+        val wave = settings.gradientStyle == GradientStyle.WAVE || settings.gradientStyle == GradientStyle.WAVE_HORIZONTAL
+        val direction = when (settings.gradientStyle) {
+            GradientStyle.WAVE -> GradientStyle.VERTICAL
+            GradientStyle.WAVE_HORIZONTAL -> GradientStyle.HORIZONTAL
+            else -> settings.gradientStyle
+        }
+        fun styleOf(direction: GradientStyle, wave: Boolean) = when {
+            !wave || direction == GradientStyle.CLOUDS -> direction
+            direction == GradientStyle.VERTICAL -> GradientStyle.WAVE
+            else -> GradientStyle.WAVE_HORIZONTAL
+        }
         Segmented(
-            GradientStyle.entries,
-            settings.gradientStyle,
-            { style ->
+            listOf(GradientStyle.VERTICAL, GradientStyle.HORIZONTAL, GradientStyle.CLOUDS),
+            direction,
+            {
                 stringResource(
-                    when (style) {
+                    when (it) {
                         GradientStyle.VERTICAL -> R.string.gradient_vertical
                         GradientStyle.HORIZONTAL -> R.string.gradient_horizontal
-                        GradientStyle.CLOUDS -> R.string.gradient_clouds
+                        else -> R.string.gradient_clouds
                     },
                 )
             },
-        ) { style -> onUpdate { it.copy(gradientStyle = style) } }
+        ) { picked -> onUpdate { it.copy(gradientStyle = styleOf(picked, wave)) } }
+        if (direction != GradientStyle.CLOUDS) {
+            Toggle(stringResource(R.string.gradient_wave), null, wave) { on ->
+                onUpdate { it.copy(gradientStyle = styleOf(direction, on)) }
+            }
+        }
         if (settings.gradientStyle == GradientStyle.CLOUDS) {
             MetroButton(stringResource(R.string.gradient_shuffle), { onUpdate { it.copy(gradientSeed = it.gradientSeed + 1) } })
         }

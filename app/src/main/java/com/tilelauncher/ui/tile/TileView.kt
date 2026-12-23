@@ -1,20 +1,13 @@
 package com.tilelauncher.ui.tile
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.border
-import androidx.compose.ui.graphics.drawscope.inset
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.toSize
-import com.tilelauncher.ui.theme.LocalMetro
 import android.graphics.Rect
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -52,18 +45,24 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -74,21 +73,25 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.toSize
 import com.tilelauncher.data.AppEntry
 import com.tilelauncher.data.GradientStyle
 import com.tilelauncher.data.IconLoader
-import kotlinx.coroutines.delay
 import com.tilelauncher.data.LauncherSettings
 import com.tilelauncher.data.StartItem
 import com.tilelauncher.data.TileSize
 import com.tilelauncher.data.folderGrid
 import com.tilelauncher.data.folderRowColumns
 import com.tilelauncher.ui.theme.ImageTextShadow
+import com.tilelauncher.ui.theme.LocalMetro
 import com.tilelauncher.ui.theme.OnTile
 import com.tilelauncher.ui.theme.SemiLight
 import com.tilelauncher.ui.theme.accentInk
+import kotlin.math.PI
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.delay
 
 private const val MAX_TILT_DEGREES = 10f
 
@@ -110,8 +113,13 @@ sealed interface Backdrop {
 
     /** Dégradé fixé à l'écran, de taille [screen] ; [clouds] ne sert qu'en mode nuées. */
     class Gradient(val from: Color, val to: Color, val style: GradientStyle, val screen: Size, clouds: List<Cloud>) : Backdrop {
-        /** Les nuées sont peintes une fois : empiler un dégradé radial par tache dans chaque tuile saccade. */
-        val cloudImage: ImageBitmap? = if (style == GradientStyle.CLOUDS) paintClouds(from, to, screen, clouds) else null
+        /** Nuées et vague sont peintes une fois : empiler les dégradés radiaux dans chaque tuile saccade. */
+        val painted: ImageBitmap? = when (style) {
+            GradientStyle.CLOUDS -> paintClouds(from, to, screen, clouds)
+            GradientStyle.WAVE -> paintWave(from, to, screen, horizontal = false)
+            GradientStyle.WAVE_HORIZONTAL -> paintWave(from, to, screen, horizontal = true)
+            GradientStyle.VERTICAL, GradientStyle.HORIZONTAL -> null
+        }
     }
 }
 
@@ -310,11 +318,11 @@ private fun DrawScope.drawTileBackground(color: Color, backdrop: Backdrop?, pos:
 }
 
 private fun DrawScope.drawGradient(gradient: Backdrop.Gradient, pos: Offset) {
-    val clouds = gradient.cloudImage
-    if (clouds != null) {
+    val painted = gradient.painted
+    if (painted != null) {
         clipRect {
             translate(-pos.x, -pos.y) {
-                drawImage(clouds, dstSize = IntSize(gradient.screen.width.toInt(), gradient.screen.height.toInt()))
+                drawImage(painted, dstSize = IntSize(gradient.screen.width.toInt(), gradient.screen.height.toInt()))
             }
         }
         return
@@ -327,13 +335,18 @@ private fun DrawScope.drawGradient(gradient: Backdrop.Gradient, pos: Offset) {
 // Les taches sont floues : une image réduite, agrandie au dessin, ne se voit pas.
 private const val CLOUD_SCALE = 8
 
-private fun paintClouds(from: Color, to: Color, screen: Size, clouds: List<Cloud>): ImageBitmap {
+private fun paintScreen(screen: Size, scale: Int, paint: DrawScope.() -> Unit): ImageBitmap {
     val image = ImageBitmap(
-        (screen.width.toInt() / CLOUD_SCALE).coerceAtLeast(1),
-        (screen.height.toInt() / CLOUD_SCALE).coerceAtLeast(1),
+        (screen.width.toInt() / scale).coerceAtLeast(1),
+        (screen.height.toInt() / scale).coerceAtLeast(1),
     )
     val size = Size(image.width.toFloat(), image.height.toFloat())
-    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), size) {
+    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), size, paint)
+    return image
+}
+
+private fun paintClouds(from: Color, to: Color, screen: Size, clouds: List<Cloud>): ImageBitmap =
+    paintScreen(screen, CLOUD_SCALE) {
         drawRect(from)
         for (cloud in clouds) {
             val color = if (cloud.isEnd) to else from
@@ -341,8 +354,31 @@ private fun paintClouds(from: Color, to: Color, screen: Size, clouds: List<Cloud
             drawRect(Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), center, cloud.radius * size.width))
         }
     }
-    return image
-}
+
+// La crête est nette : une image moins réduite que pour les nuées évite un bord baveux.
+private const val WAVE_SCALE = 2
+private const val WAVE_STEPS = 64
+private const val WAVE_AMPLITUDE = 0.08f
+
+/** Position de la frontière le long de la vague : [t] et le résultat sont des fractions de l'écran, une période. */
+internal fun waveEdge(t: Float): Float = 0.5f + WAVE_AMPLITUDE * sin(2 * PI.toFloat() * t)
+
+/** La couleur de départ en haut (à gauche si [horizontal]), celle d'arrivée de l'autre côté de la vague. */
+private fun paintWave(from: Color, to: Color, screen: Size, horizontal: Boolean): ImageBitmap =
+    paintScreen(screen, WAVE_SCALE) {
+        drawRect(from)
+        val path = Path().apply {
+            if (horizontal) moveTo(size.width, 0f) else moveTo(0f, size.height)
+            for (i in 0..WAVE_STEPS) {
+                val t = i / WAVE_STEPS.toFloat()
+                if (horizontal) lineTo(waveEdge(t) * size.width, t * size.height)
+                else lineTo(t * size.width, waveEdge(t) * size.height)
+            }
+            lineTo(size.width, size.height)
+            close()
+        }
+        drawPath(path, to)
+    }
 
 // --- Tile contents ---
 

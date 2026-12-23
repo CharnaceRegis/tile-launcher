@@ -29,6 +29,13 @@ class GradientTest {
     }
 
     @Test
+    fun waveCrossesTheMiddleAndComesBack() {
+        assertEquals(0.5f, waveEdge(0f), 0.001f)
+        assertTrue(waveEdge(0.25f) > 0.55f && waveEdge(0.75f) < 0.45f)
+        assertEquals(0.5f, waveEdge(1f), 0.001f)
+    }
+
+    @Test
     fun cloudsUseBothColorsAndStayOnScreen() {
         repeat(50) { seed ->
             val clouds = cloudLayout(seed)

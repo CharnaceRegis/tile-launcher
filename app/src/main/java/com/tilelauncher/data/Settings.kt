@@ -9,7 +9,7 @@ enum class ThemeMode { DARK, LIGHT, SYSTEM }
 
 enum class IconStyle { GLYPH, COLOR }
 
-enum class GradientStyle { VERTICAL, HORIZONTAL, CLOUDS }
+enum class GradientStyle { VERTICAL, HORIZONTAL, CLOUDS, WAVE, WAVE_HORIZONTAL }
 
 data class LauncherSettings(
     val accent: Int = 0xFF0050EF.toInt(),

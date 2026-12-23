@@ -95,6 +95,7 @@
     <string name="gradient_vertical">top to bottom</string>
     <string name="gradient_horizontal">left to right</string>
     <string name="gradient_clouds">clouds</string>
+    <string name="gradient_wave">wave</string>
     <string name="gradient_preview">gradient preview</string>
     <string name="gradient_shuffle">another layout</string>
     <string name="toggle_on">On</string>
