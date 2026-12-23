@@ -91,6 +91,9 @@
     <string name="gradient">dégradé</string>
     <string name="gradient_detail">deux couleurs qui apparaissent à travers vos vignettes</string>
     <string name="color_suggested">suggérée : %1$s</string>
+    <string name="gradient_random">couleurs aléatoires</string>
+    <string name="gradient_random_detail">elles changent au fil de la journée</string>
+    <string name="gradient_per_day">fois par jour</string>
     <string name="gradient_from">couleur de départ</string>
     <string name="gradient_to">couleur d\'arrivée</string>
     <string name="gradient_vertical">de haut en bas</string>

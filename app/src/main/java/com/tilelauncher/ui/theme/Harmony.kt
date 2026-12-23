@@ -2,8 +2,11 @@ package com.tilelauncher.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import com.tilelauncher.data.LauncherSettings
+import java.time.LocalDateTime
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.random.Random
 
 // Teintes voisines plutôt que complémentaires : deux opposées donnent un milieu grisâtre dans un dégradé.
 private const val HUE_STEP = 40f
@@ -36,4 +39,18 @@ fun suggestedPartner(argb: Int): Int? {
             SATURATION_WEIGHT * abs(base.saturation - other.saturation) +
             VALUE_WEIGHT * abs(base.value - other.value)
     }.toArgb()
+}
+
+/**
+ * Les réglages tels qu'affichés à [now] : en mode aléatoire, la journée est découpée en tranches égales depuis minuit.
+ * Le tirage se déduit du numéro de tranche : rien à enregistrer, ni alarme ni tâche de fond.
+ */
+fun LauncherSettings.withDailyColors(now: LocalDateTime): LauncherSettings {
+    val perDay = gradientRandomPerDay
+    if (!gradient || perDay <= 0) return this
+    val slot = now.toLocalDate().toEpochDay() * perDay + now.toLocalTime().toSecondOfDay() * perDay / 86_400
+    // Un paquet mélangé par série de tranches : pas deux fois la même couleur avant d'avoir épuisé la palette.
+    val colors = Accents.all.map { it.second.toArgb() }
+    val from = colors.shuffled(Random(slot / colors.size))[(slot % colors.size).toInt()]
+    return copy(gradientFrom = from, gradientTo = suggestedPartner(from) ?: gradientTo)
 }

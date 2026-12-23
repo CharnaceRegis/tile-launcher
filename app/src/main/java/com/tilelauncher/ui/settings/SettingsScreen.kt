@@ -78,6 +78,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.tilelauncher.ui.theme.suggestedPartner
+import com.tilelauncher.ui.theme.withDailyColors
+import java.time.LocalDateTime
 
 private val PAGES = listOf(R.string.page_theme, R.string.page_start, R.string.page_tiles, R.string.page_backup)
 
@@ -240,16 +242,28 @@ private fun StartPage(
     }
     Toggle(stringResource(R.string.gradient), stringResource(R.string.gradient_detail), settings.gradient) { on -> onUpdate { it.copy(gradient = on) } }
     if (settings.gradient) {
+        val random = settings.gradientRandomPerDay > 0
+        val shown = remember(settings, resumeCount) { settings.withDailyColors(LocalDateTime.now()) }
         // 0 : palette fermée ; 1 : départ ; 2 : arrivée.
         var open by rememberSaveable { mutableIntStateOf(0) }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            BackdropPreview(settings, stringResource(R.string.gradient_preview), Modifier.height(220.dp))
+            BackdropPreview(shown, stringResource(R.string.gradient_preview), Modifier.height(220.dp))
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Toggle(stringResource(R.string.gradient_random), stringResource(R.string.gradient_random_detail), random) { on ->
+            open = 0
+            onUpdate { it.copy(gradientRandomPerDay = if (on) 4 else 0) }
+        }
+        if (random) {
+            Text(stringResource(R.string.gradient_per_day), color = LocalMetro.current.subtle, fontSize = 15.sp)
+            Segmented(listOf(1, 2, 4, 8, 24), settings.gradientRandomPerDay, { it.toString() }) { n ->
+                onUpdate { it.copy(gradientRandomPerDay = n) }
+            }
+        }
+        if (!random) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ColorField(stringResource(R.string.gradient_from), settings.gradientFrom, open == 1, Modifier.weight(1f)) { open = if (open == 1) 0 else 1 }
             ColorField(stringResource(R.string.gradient_to), settings.gradientTo, open == 2, Modifier.weight(1f)) { open = if (open == 2) 0 else 2 }
         }
-        if (open != 0) {
+        if (!random && open != 0) {
             val from = open == 1
             // La suggestion s'accorde avec l'autre couleur, celle qu'on n'est pas en train de changer.
             AccentSwatches(
