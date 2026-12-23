@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +38,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -134,31 +146,55 @@ private val ThemeMode.label
 @Composable
 private fun ThemePage(settings: LauncherSettings, onUpdate: ((LauncherSettings) -> LauncherSettings) -> Unit) {
     Section(stringResource(R.string.section_background))
-    ThemeMode.entries.forEach { mode ->
-        Choice(stringResource(mode.label), settings.theme == mode) { onUpdate { it.copy(theme = mode) } }
-    }
+    Segmented(ThemeMode.entries, settings.theme, { stringResource(it.label) }) { mode -> onUpdate { it.copy(theme = mode) } }
     Section(stringResource(R.string.section_accent))
     AccentSwatches(settings.accent) { c -> onUpdate { it.copy(accent = c) } }
 }
 
-/** Palette d'accents en pastilles, cinq par ligne ; [selected] est encadrée. */
+/** Palette d'accents en pastilles, cinq par ligne ; [selected] est encadrée et nommée dessous. */
 @Composable
 private fun AccentSwatches(selected: Int, onPick: (Int) -> Unit) {
-    Accents.all.chunked(5).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { (name, color) ->
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .aspectRatio(1f)
-                        .background(color)
-                        .then(if (selected == color.toArgb()) Modifier.border(3.dp, LocalMetro.current.foreground) else Modifier)
-                        .clickable { onPick(color.toArgb()) },
-                ) {
-                    Text(stringResource(name), color = accentInk(color), fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomStart).padding(4.dp))
+    val metro = LocalMetro.current
+    Column(Modifier.fillMaxWidth().selectableGroup()) {
+        Accents.all.chunked(5).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { (name, color) ->
+                    val on = selected == color.toArgb()
+                    val colorName = stringResource(name)
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .selectable(on, role = Role.RadioButton) { onPick(color.toArgb()) }
+                            .semantics { contentDescription = colorName },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.size(40.dp).background(color).then(if (on) Modifier.border(3.dp, metro.foreground) else Modifier))
+                    }
                 }
             }
         }
+        accentName(selected)?.let { Text(it, color = metro.subtle, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp)) }
+    }
+}
+
+@Composable
+private fun accentName(argb: Int): String? = Accents.all.firstOrNull { it.second.toArgb() == argb }?.let { stringResource(it.first) }
+
+/** Une des deux couleurs du dégradé : repliée, un appui ouvre la palette sous les deux cases. */
+@Composable
+private fun ColorField(label: String, argb: Int, open: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val metro = LocalMetro.current
+    Column(
+        modifier
+            .border(2.dp, if (open) metro.accent else metro.subtle)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(label, color = metro.subtle, fontSize = 14.sp)
+        Box(Modifier.fillMaxWidth().height(28.dp).background(Color(argb)))
+        Text(accentName(argb).orEmpty(), fontSize = 17.sp, fontWeight = SemiLight)
     }
 }
 
@@ -183,18 +219,32 @@ private fun StartPage(
     }
     Toggle(stringResource(R.string.gradient), stringResource(R.string.gradient_detail), settings.gradient) { on -> onUpdate { it.copy(gradient = on) } }
     if (settings.gradient) {
-        Text(stringResource(R.string.gradient_from), color = LocalMetro.current.subtle, fontSize = 15.sp)
-        AccentSwatches(settings.gradientFrom) { c -> onUpdate { it.copy(gradientFrom = c) } }
-        Text(stringResource(R.string.gradient_to), color = LocalMetro.current.subtle, fontSize = 15.sp)
-        AccentSwatches(settings.gradientTo) { c -> onUpdate { it.copy(gradientTo = c) } }
-        GradientStyle.entries.forEach { style ->
-            val label = when (style) {
-                GradientStyle.VERTICAL -> R.string.gradient_vertical
-                GradientStyle.HORIZONTAL -> R.string.gradient_horizontal
-                GradientStyle.CLOUDS -> R.string.gradient_clouds
-            }
-            Choice(stringResource(label), settings.gradientStyle == style) { onUpdate { it.copy(gradientStyle = style) } }
+        // 0 : palette fermée ; 1 : départ ; 2 : arrivée.
+        var open by rememberSaveable { mutableIntStateOf(0) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ColorField(stringResource(R.string.gradient_from), settings.gradientFrom, open == 1, Modifier.weight(1f)) { open = if (open == 1) 0 else 1 }
+            ColorField(stringResource(R.string.gradient_to), settings.gradientTo, open == 2, Modifier.weight(1f)) { open = if (open == 2) 0 else 2 }
         }
+        if (open != 0) {
+            AccentSwatches(if (open == 1) settings.gradientFrom else settings.gradientTo) { c ->
+                val from = open == 1
+                open = 0
+                onUpdate { if (from) it.copy(gradientFrom = c) else it.copy(gradientTo = c) }
+            }
+        }
+        Segmented(
+            GradientStyle.entries,
+            settings.gradientStyle,
+            { style ->
+                stringResource(
+                    when (style) {
+                        GradientStyle.VERTICAL -> R.string.gradient_vertical
+                        GradientStyle.HORIZONTAL -> R.string.gradient_horizontal
+                        GradientStyle.CLOUDS -> R.string.gradient_clouds
+                    },
+                )
+            },
+        ) { style -> onUpdate { it.copy(gradientStyle = style) } }
         if (settings.gradientStyle == GradientStyle.CLOUDS) {
             MetroButton(stringResource(R.string.gradient_shuffle), { onUpdate { it.copy(gradientSeed = it.gradientSeed + 1) } })
         }
@@ -204,8 +254,12 @@ private fun StartPage(
 @Composable
 private fun TilesPage(settings: LauncherSettings, onUpdate: ((LauncherSettings) -> LauncherSettings) -> Unit, iconPacks: List<IconPackInfo>) {
     Section(stringResource(R.string.section_icon_style))
-    Choice(stringResource(R.string.icon_style_glyph), settings.iconStyle == IconStyle.GLYPH) { onUpdate { it.copy(iconStyle = IconStyle.GLYPH) } }
-    Choice(stringResource(R.string.icon_style_color), settings.iconStyle == IconStyle.COLOR) { onUpdate { it.copy(iconStyle = IconStyle.COLOR) } }
+    Segmented(
+        listOf(IconStyle.GLYPH, IconStyle.COLOR),
+        settings.iconStyle,
+        { stringResource(if (it == IconStyle.GLYPH) R.string.icon_style_glyph else R.string.icon_style_color) },
+    ) { style -> onUpdate { it.copy(iconStyle = style) } }
+    Text(stringResource(R.string.icon_style_glyph_detail), color = LocalMetro.current.subtle, fontSize = 15.sp)
     Section(stringResource(R.string.section_icon_pack))
     Choice(stringResource(R.string.icon_pack_none), settings.iconPack == null) { onUpdate { it.copy(iconPack = null) } }
     iconPacks.forEach { pack ->
@@ -271,19 +325,52 @@ private fun BackupPage(
 
 @Composable
 private fun Section(title: String) {
-    Text(title, color = LocalMetro.current.subtle, fontSize = 17.sp, modifier = Modifier.padding(top = 6.dp))
+    Text(
+        title.uppercase(),
+        color = LocalMetro.current.subtle,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(top = 10.dp),
+    )
 }
 
+/** Choix exclusif en boutons côte à côte, l'actif rempli avec l'accent. */
+@Composable
+private fun <T> Segmented(options: List<T>, selected: T, label: @Composable (T) -> String, onPick: (T) -> Unit) {
+    val metro = LocalMetro.current
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup().border(2.dp, metro.foreground)) {
+        options.forEach { option ->
+            val on = option == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .heightIn(min = 48.dp)
+                    .background(if (on) metro.accent else Color.Transparent)
+                    .selectable(on, role = Role.RadioButton) { onPick(option) }
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label(option), fontSize = 16.sp, textAlign = TextAlign.Center, color = if (on) accentInk(metro.accent) else metro.foreground)
+            }
+        }
+    }
+}
+
+/** Ligne d'une liste à choix unique, de longueur variable (packs d'icônes) : un carré marque l'actif. */
 @Composable
 private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
     val metro = LocalMetro.current
-    Text(
-        label,
-        fontSize = 22.sp,
-        fontWeight = SemiLight,
-        color = if (selected) metro.accent else metro.foreground,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp),
-    )
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected, role = Role.RadioButton, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(18.dp).border(2.dp, metro.foreground).padding(4.dp)) {
+            if (selected) Box(Modifier.fillMaxSize().background(metro.accent))
+        }
+        Text(label, fontSize = 20.sp, fontWeight = SemiLight)
+    }
 }
 
 /** WP toggle: label, then On/Off with a rectangular switch. */

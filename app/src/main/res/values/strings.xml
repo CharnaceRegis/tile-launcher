@@ -103,7 +103,8 @@
 
     <!-- Réglages : tuiles -->
     <string name="section_icon_style">icon style</string>
-    <string name="icon_style_glyph">glyph (white, where the app provides one)</string>
+    <string name="icon_style_glyph">glyph</string>
+    <string name="icon_style_glyph_detail">Glyph: white icon, where the app provides one.</string>
     <string name="icon_style_color">full color</string>
     <string name="section_icon_pack">icon pack</string>
     <string name="icon_pack_none">none</string>

@@ -103,7 +103,8 @@
 
     <!-- Réglages : vignettes -->
     <string name="section_icon_style">style des icônes</string>
-    <string name="icon_style_glyph">pictogramme (blanc, si l\'appli en fournit un)</string>
+    <string name="icon_style_glyph">pictogramme</string>
+    <string name="icon_style_glyph_detail">Pictogramme : icône blanche, si l\'appli en fournit une.</string>
     <string name="icon_style_color">en couleur</string>
     <string name="section_icon_pack">pack d\'icônes</string>
     <string name="icon_pack_none">aucun</string>
