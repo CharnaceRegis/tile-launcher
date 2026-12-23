@@ -46,6 +46,21 @@ fun scrollIndex(fraction: Float, count: Int): Int =
     (fraction * (count - 1)).roundToInt().coerceAtLeast(0)
 
 /**
+ * Première ligne à afficher quand le curseur est glissé à [fraction], [hidden] lignes ne tenant
+ * pas à l'écran. Inverse de la position au repos : le curseur ne saute pas quand on le lâche.
+ */
+fun dragIndex(fraction: Float, hidden: Int): Int = scrollIndex(fraction, hidden + 1)
+
+/** Lignes qui ne tiennent pas à l'écran, les lignes coupées comprises. */
+private fun LazyListState.hiddenItems(): Int {
+    val info = layoutInfo
+    val whole = info.visibleItemsInfo.count {
+        it.offset >= info.viewportStartOffset && it.offset + it.size <= info.viewportEndOffset
+    }
+    return (info.totalItemsCount - whole).coerceAtLeast(0)
+}
+
+/**
  * Ajoute à la liste un ascenseur sur le bord droit, avec la lettre en cours pendant le
  * glissement. Le geste est lu par le parent, en passe initiale : seul un appui sur le
  * curseur est pris, le reste de la colonne de droite reste aux lignes.
@@ -68,10 +83,8 @@ fun FastScrollBox(
     }
     val resting by remember(listState) {
         derivedStateOf {
-            val info = listState.layoutInfo
-            val hidden = info.totalItemsCount - info.visibleItemsInfo.size
             if (!listState.canScrollForward) 1f
-            else scrollFraction(listState.firstVisibleItemIndex.toFloat(), hidden.toFloat())
+            else scrollFraction(listState.firstVisibleItemIndex.toFloat(), listState.hiddenItems().toFloat())
         }
     }
 
@@ -94,6 +107,7 @@ fun FastScrollBox(
                     down.consume()
                     val grab = down.position.y - top
                     dragged = scrollFraction(top, travel)
+                    val hidden = listState.hiddenItems()
                     try {
                         while (true) {
                             val change = awaitPointerEvent(PointerEventPass.Initial)
@@ -102,7 +116,7 @@ fun FastScrollBox(
                             if (!change.pressed) break
                             val fraction = scrollFraction(change.position.y - grab, travel)
                             dragged = fraction
-                            listState.requestScrollToItem(scrollIndex(fraction, currentCount))
+                            listState.requestScrollToItem(dragIndex(fraction, hidden))
                         }
                     } finally {
                         dragged = null
