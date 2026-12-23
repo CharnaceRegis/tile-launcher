@@ -61,7 +61,9 @@ import com.tilelauncher.ui.start.Turnstile
 import com.tilelauncher.ui.theme.MetroTheme
 import com.tilelauncher.ui.theme.metroColors
 import com.tilelauncher.ui.theme.resolveLight
+import com.tilelauncher.ui.theme.withDailyColors
 import com.tilelauncher.widgets.WidgetPicker
+import java.time.LocalDateTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -229,6 +231,8 @@ private fun LauncherRoot(
         val background by viewModel.background.collectAsState()
         val iconPacks by viewModel.iconPacks.collectAsState()
         val resumes by resumeCount.collectAsState()
+        // Relu à chaque retour au premier plan : les couleurs aléatoires changent sans qu'on les voie basculer.
+        val shown = remember(settings, resumes) { settings.withDailyColors(LocalDateTime.now()) }
 
         val pager = rememberPagerState { 2 }
         // Ici et non dans StartScreen : Home et le pager doivent savoir si un dossier est ouvert.
@@ -412,7 +416,7 @@ private fun LauncherRoot(
                     when (page) {
                         PAGE_START -> StartScreen(
                             items = items,
-                            settings = settings,
+                            settings = shown,
                             background = background,
                             scrollState = startScroll,
                             env = env,
@@ -426,7 +430,7 @@ private fun LauncherRoot(
                         )
                         PAGE_APPS -> AppListScreen(
                             apps = apps,
-                            settings = settings,
+                            settings = shown,
                             background = background,
                             pinned = pinned,
                             docked = docked,

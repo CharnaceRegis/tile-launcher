@@ -74,6 +74,12 @@ import com.tilelauncher.ui.theme.SemiLight
 import com.tilelauncher.ui.theme.accentInk
 import java.util.Locale
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.tilelauncher.ui.theme.suggestedPartner
+import com.tilelauncher.ui.theme.withDailyColors
+import java.time.LocalDateTime
 
 private val PAGES = listOf(R.string.page_theme, R.string.page_start, R.string.page_tiles, R.string.page_backup)
 
@@ -154,9 +160,12 @@ private fun ThemePage(settings: LauncherSettings, onUpdate: ((LauncherSettings) 
     AccentSwatches(settings.accent) { c -> onUpdate { it.copy(accent = c) } }
 }
 
-/** Palette d'accents en pastilles, cinq par ligne ; [selected] est encadrée et nommée dessous. */
+/**
+ * Palette d'accents en pastilles, cinq par ligne ; [selected] est encadrée et nommée dessous.
+ * [suggested] est seulement entourée de pointillés : rien n'est choisi à la place de l'utilisateur.
+ */
 @Composable
-private fun AccentSwatches(selected: Int, onPick: (Int) -> Unit) {
+private fun AccentSwatches(selected: Int, suggested: Int? = null, onPick: (Int) -> Unit) {
     val metro = LocalMetro.current
     Column(Modifier.fillMaxWidth().selectableGroup()) {
         Accents.all.chunked(5).forEach { row ->
@@ -164,20 +173,31 @@ private fun AccentSwatches(selected: Int, onPick: (Int) -> Unit) {
                 row.forEach { (name, color) ->
                     val on = selected == color.toArgb()
                     val colorName = stringResource(name)
+                    val advised = suggested == color.toArgb()
+                    val label = if (advised) stringResource(R.string.color_suggested, colorName) else colorName
                     Box(
                         Modifier
                             .weight(1f)
                             .height(48.dp)
                             .selectable(on, role = Role.RadioButton) { onPick(color.toArgb()) }
-                            .semantics { contentDescription = colorName },
+                            .semantics { contentDescription = label },
                         contentAlignment = Alignment.Center,
                     ) {
+                        if (advised) {
+                            Canvas(Modifier.size(48.dp)) {
+                                val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+                                drawRect(metro.foreground, style = Stroke(width = 2.dp.toPx(), pathEffect = dash))
+                            }
+                        }
                         Box(Modifier.size(40.dp).background(color).then(if (on) Modifier.border(3.dp, metro.foreground) else Modifier))
                     }
                 }
             }
         }
-        accentName(selected)?.let { Text(it, color = metro.subtle, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp)) }
+        val advice = suggested?.let { accentName(it) }?.let { stringResource(R.string.color_suggested, it) }
+        listOfNotNull(accentName(selected), advice).takeIf { it.isNotEmpty() }?.let {
+            Text(it.joinToString(" · "), color = metro.subtle, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))
+        }
     }
 }
 
@@ -222,18 +242,34 @@ private fun StartPage(
     }
     Toggle(stringResource(R.string.gradient), stringResource(R.string.gradient_detail), settings.gradient) { on -> onUpdate { it.copy(gradient = on) } }
     if (settings.gradient) {
+        val random = settings.gradientRandomPerDay > 0
+        val shown = remember(settings, resumeCount) { settings.withDailyColors(LocalDateTime.now()) }
         // 0 : palette fermée ; 1 : départ ; 2 : arrivée.
         var open by rememberSaveable { mutableIntStateOf(0) }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            BackdropPreview(settings, stringResource(R.string.gradient_preview), Modifier.height(220.dp))
+            BackdropPreview(shown, stringResource(R.string.gradient_preview), Modifier.height(220.dp))
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Toggle(stringResource(R.string.gradient_random), stringResource(R.string.gradient_random_detail), random) { on ->
+            open = 0
+            onUpdate { it.copy(gradientRandomPerDay = if (on) 4 else 0) }
+        }
+        if (random) {
+            Text(stringResource(R.string.gradient_per_day), color = LocalMetro.current.subtle, fontSize = 15.sp)
+            Segmented(listOf(1, 2, 4, 8, 24), settings.gradientRandomPerDay, { it.toString() }) { n ->
+                onUpdate { it.copy(gradientRandomPerDay = n) }
+            }
+        }
+        if (!random) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ColorField(stringResource(R.string.gradient_from), settings.gradientFrom, open == 1, Modifier.weight(1f)) { open = if (open == 1) 0 else 1 }
             ColorField(stringResource(R.string.gradient_to), settings.gradientTo, open == 2, Modifier.weight(1f)) { open = if (open == 2) 0 else 2 }
         }
-        if (open != 0) {
-            AccentSwatches(if (open == 1) settings.gradientFrom else settings.gradientTo) { c ->
-                val from = open == 1
+        if (!random && open != 0) {
+            val from = open == 1
+            // La suggestion s'accorde avec l'autre couleur, celle qu'on n'est pas en train de changer.
+            AccentSwatches(
+                selected = if (from) settings.gradientFrom else settings.gradientTo,
+                suggested = suggestedPartner(if (from) settings.gradientTo else settings.gradientFrom),
+            ) { c ->
                 open = 0
                 onUpdate { if (from) it.copy(gradientFrom = c) else it.copy(gradientTo = c) }
             }

@@ -1,5 +1,6 @@
 package com.tilelauncher
 
+import com.tilelauncher.ui.applist.dragIndex
 import com.tilelauncher.ui.applist.scrollFraction
 import com.tilelauncher.ui.applist.scrollIndex
 import org.junit.Assert.assertEquals
@@ -11,6 +12,14 @@ class FastScrollTest {
         assertEquals(0, scrollIndex(scrollFraction(-50f, 800f), 120))
         assertEquals(60, scrollIndex(scrollFraction(400f, 800f), 120))
         assertEquals(119, scrollIndex(scrollFraction(900f, 800f), 120))
+    }
+
+    @Test
+    fun `releasing the thumb leaves it where the drag put it`() {
+        val hidden = 27
+        for (first in 0..hidden) {
+            assertEquals(first, dragIndex(scrollFraction(first.toFloat(), hidden.toFloat()), hidden))
+        }
     }
 
     @Test

@@ -24,6 +24,8 @@ data class LauncherSettings(
     val gradientStyle: GradientStyle = GradientStyle.VERTICAL,
     /** Disposition des taches en mode nuées. */
     val gradientSeed: Int = 0,
+    /** Tirages de couleurs au hasard par jour ; 0 : les deux couleurs choisies restent. */
+    val gradientRandomPerDay: Int = 0,
     val iconStyle: IconStyle = IconStyle.GLYPH,
     val iconPack: String? = null,
     val onboarded: Boolean = false,
@@ -52,6 +54,7 @@ class SettingsRepository(context: Context) {
         gradientTo = prefs.getInt("gradientTo", LauncherSettings().gradientTo),
         gradientStyle = enumOr(prefs.getString("gradientStyle", null), GradientStyle.VERTICAL),
         gradientSeed = prefs.getInt("gradientSeed", 0),
+        gradientRandomPerDay = prefs.getInt("gradientRandomPerDay", 0),
         iconStyle = enumOr(prefs.getString("iconStyle", null), IconStyle.GLYPH),
         iconPack = prefs.getString("iconPack", null),
         onboarded = prefs.getBoolean("onboarded", false),
@@ -68,6 +71,7 @@ class SettingsRepository(context: Context) {
             .putInt("gradientTo", s.gradientTo)
             .putString("gradientStyle", s.gradientStyle.name)
             .putInt("gradientSeed", s.gradientSeed)
+            .putInt("gradientRandomPerDay", s.gradientRandomPerDay)
             .putString("iconStyle", s.iconStyle.name)
             .putString("iconPack", s.iconPack)
             .putBoolean("onboarded", s.onboarded)
@@ -85,6 +89,7 @@ class SettingsRepository(context: Context) {
             .put("gradientTo", s.gradientTo)
             .put("gradientStyle", s.gradientStyle.name)
             .put("gradientSeed", s.gradientSeed)
+            .put("gradientRandomPerDay", s.gradientRandomPerDay)
             .put("iconStyle", s.iconStyle.name)
 
         fun fromJson(o: JSONObject, base: LauncherSettings) = base.copy(
@@ -96,6 +101,7 @@ class SettingsRepository(context: Context) {
             gradientTo = o.optInt("gradientTo", base.gradientTo),
             gradientStyle = enumOr(o.optString("gradientStyle"), base.gradientStyle),
             gradientSeed = o.optInt("gradientSeed", base.gradientSeed),
+            gradientRandomPerDay = o.optInt("gradientRandomPerDay", base.gradientRandomPerDay).coerceIn(0, 24),
             iconStyle = enumOr(o.optString("iconStyle"), base.iconStyle),
         )
 

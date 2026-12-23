@@ -90,6 +90,10 @@
     <string name="parallax_detail">background drifts as you scroll</string>
     <string name="gradient">gradient</string>
     <string name="gradient_detail">two colors that show through your tiles</string>
+    <string name="color_suggested">suggested: %1$s</string>
+    <string name="gradient_random">random colors</string>
+    <string name="gradient_random_detail">they change through the day</string>
+    <string name="gradient_per_day">times a day</string>
     <string name="gradient_from">start color</string>
     <string name="gradient_to">end color</string>
     <string name="gradient_vertical">top to bottom</string>
