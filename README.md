@@ -52,7 +52,7 @@ One animation came back along the way: the tile you launch, and only that one, t
 - Long-press an app in the list, or use "…" in edit mode, to see its shortcuts ("New email", "New chat"). Tap one to open it, or tap the pin to make it a tile.
 
 **Elsewhere**
-- App list: swipe left or tap →. Search (Enter opens the top result), letter groups, a–z jump grid, same background as the tiles. Long-press an app to pin it, open app info or uninstall.
+- App list: swipe left, swipe down on Start (from the top of the grid, or anywhere on the dock), or tap →. Search (Enter opens the top result), letter groups, a–z jump grid, same background as the tiles. Long-press an app to pin it, open app info or uninstall.
 - Long-press empty space on Start to add an Android widget (shown inside a tile), tidy the tiles (removes the gaps, can be undone), or open settings.
 - Settings pivot with pages for theme, start, tiles and backup:
   - Icon style: glyph or full color.

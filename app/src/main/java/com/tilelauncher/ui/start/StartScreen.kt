@@ -67,6 +67,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -215,7 +216,17 @@ fun StartScreen(
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Haut de la bande du dock, qui ne défile pas : le geste vers le bas y ouvre la liste même grille défilée.
+    val dockTop = remember { floatArrayOf(Float.MAX_VALUE) }
+    BoxWithConstraints(
+        Modifier.fillMaxSize().pullDown(
+            ready = { at ->
+                (scrollState.value == 0 || at.y >= dockTop[0]) && controller.editingId == null &&
+                    controller.dragId == null && controller.openFolderId == null
+            },
+            onPullDown = actions::openAppList,
+        ),
+    ) {
         val widthPx = constraints.maxWidth.toFloat()
         val viewportPx = constraints.maxHeight.toFloat()
         val marginPx = with(density) { ScreenMargin.toPx() }
@@ -463,7 +474,12 @@ fun StartScreen(
         val dockVisible = controller.openFolderId == null && controller.menuAt == null &&
             controller.editingId == null && controller.dragId == null
         if (dockVisible) {
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .onGloballyPositioned { dockTop[0] = it.positionInParent().y },
+            ) {
                 DockBackdrop(gridLayer, viewportPx, Modifier.matchParentSize())
                 Column {
                     Dock(
