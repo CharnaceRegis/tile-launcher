@@ -1,5 +1,14 @@
 package com.tilelauncher.ui.tile
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.toSize
+import com.tilelauncher.ui.theme.LocalMetro
 import android.graphics.Rect
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -142,6 +151,39 @@ fun Modifier.backdropSquare(color: Color, backdrop: Backdrop?): Modifier {
     var position by remember { mutableStateOf<Offset?>(null) }
     return onGloballyPositioned { position = it.positionInWindow() }
         .drawBehind { drawTileBackground(color, backdrop, if (backdrop == null) null else position) }
+}
+
+// Tuiles factices de l'aperçu, en cases d'une grille de 6 colonnes : x, y, largeur, hauteur.
+private val PREVIEW_TILES = listOf(
+    intArrayOf(0, 1, 2, 2), intArrayOf(2, 1, 4, 2), intArrayOf(0, 3, 3, 3), intArrayOf(3, 3, 3, 3),
+    intArrayOf(0, 6, 4, 2), intArrayOf(4, 6, 2, 2), intArrayOf(0, 8, 2, 2), intArrayOf(2, 8, 2, 2),
+    intArrayOf(4, 8, 2, 2), intArrayOf(0, 10, 6, 2),
+)
+
+/** Miniature de l'accueil : le dégradé des réglages vu à travers des tuiles factices, aux proportions de l'écran. */
+@Composable
+fun BackdropPreview(settings: LauncherSettings, description: String, modifier: Modifier = Modifier) {
+    val window = LocalWindowInfo.current.containerSize
+    var screen by remember { mutableStateOf(Size.Zero) }
+    val backdrop = if (screen == Size.Zero) null else rememberBackdrop(null, settings, screen) { 0 }
+    Canvas(
+        modifier
+            .aspectRatio(window.width.toFloat() / window.height.coerceAtLeast(1), matchHeightConstraintsFirst = true)
+            .border(2.dp, LocalMetro.current.subtle)
+            .onSizeChanged { screen = it.toSize() }
+            .semantics { contentDescription = description },
+    ) {
+        if (backdrop == null) return@Canvas
+        val cell = size.width / 6
+        val gap = 1.dp.toPx()
+        for ((x, y, w, h) in PREVIEW_TILES) {
+            val left = x * cell + gap
+            val top = y * cell + gap
+            inset(left, top, size.width - (x + w) * cell + gap, size.height - (y + h) * cell + gap) {
+                drawTileBackground(Color.Black, backdrop, Offset(left, top))
+            }
+        }
+    }
 }
 
 /** Tache d'une nuée : centre en fractions de l'écran, rayon en fraction de sa largeur. */

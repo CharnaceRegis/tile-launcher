@@ -95,6 +95,7 @@
     <string name="gradient_vertical">de haut en bas</string>
     <string name="gradient_horizontal">de gauche à droite</string>
     <string name="gradient_clouds">nuées</string>
+    <string name="gradient_preview">aperçu du dégradé</string>
     <string name="gradient_shuffle">autre disposition</string>
     <string name="toggle_on">Activé</string>
     <string name="toggle_off">Désactivé</string>

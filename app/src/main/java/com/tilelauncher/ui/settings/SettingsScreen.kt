@@ -2,6 +2,7 @@ package com.tilelauncher.ui.settings
 
 import com.tilelauncher.R
 import com.tilelauncher.ui.MetroButton
+import com.tilelauncher.ui.tile.BackdropPreview
 import androidx.compose.ui.res.stringResource
 import android.app.role.RoleManager
 import android.content.Context
@@ -221,6 +222,9 @@ private fun StartPage(
     if (settings.gradient) {
         // 0 : palette fermée ; 1 : départ ; 2 : arrivée.
         var open by rememberSaveable { mutableIntStateOf(0) }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            BackdropPreview(settings, stringResource(R.string.gradient_preview), Modifier.height(220.dp))
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ColorField(stringResource(R.string.gradient_from), settings.gradientFrom, open == 1, Modifier.weight(1f)) { open = if (open == 1) 0 else 1 }
             ColorField(stringResource(R.string.gradient_to), settings.gradientTo, open == 2, Modifier.weight(1f)) { open = if (open == 2) 0 else 2 }
