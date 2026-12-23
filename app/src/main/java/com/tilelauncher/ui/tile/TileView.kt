@@ -45,7 +45,6 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
@@ -111,13 +110,13 @@ sealed interface Backdrop {
     /** Photo. [shift] is read at draw time so scrolling redraws without recomposing. */
     class Image(val image: ImageBitmap, val shift: () -> Float) : Backdrop
 
-    /** Dégradé fixé à l'écran, de taille [screen] ; [clouds] ne sert qu'en mode nuées. */
-    class Gradient(val from: Color, val to: Color, val style: GradientStyle, val screen: Size, clouds: List<Cloud>) : Backdrop {
+    /** Dégradé fixé à l'écran, de taille [screen] ; [seed] tire la forme des nuées ou de la vague. */
+    class Gradient(val from: Color, val to: Color, val style: GradientStyle, val screen: Size, seed: Int) : Backdrop {
         /** Nuées et vague sont peintes une fois : empiler les dégradés radiaux dans chaque tuile saccade. */
         val painted: ImageBitmap? = when (style) {
-            GradientStyle.CLOUDS -> paintClouds(from, to, screen, clouds)
-            GradientStyle.WAVE -> paintWave(from, to, screen, horizontal = false)
-            GradientStyle.WAVE_HORIZONTAL -> paintWave(from, to, screen, horizontal = true)
+            GradientStyle.CLOUDS -> paintClouds(from, to, screen, cloudLayout(seed))
+            GradientStyle.WAVE -> paintWave(from, to, screen, waveShape(seed), horizontal = false)
+            GradientStyle.WAVE_HORIZONTAL -> paintWave(from, to, screen, waveShape(seed), horizontal = true)
             GradientStyle.VERTICAL, GradientStyle.HORIZONTAL -> null
         }
     }
@@ -144,7 +143,7 @@ fun rememberBackdrop(background: ImageBitmap?, settings: LauncherSettings, scree
             // Le dégradé est fixé à l'écran : les tuiles en montrent chacune leur portion.
             settings.gradient -> Backdrop.Gradient(
                 Color(settings.gradientFrom), Color(settings.gradientTo), settings.gradientStyle,
-                screen, cloudLayout(settings.gradientSeed),
+                screen, settings.gradientSeed,
             )
             else -> background?.let { img ->
                 val extra = (img.height - screen.height).coerceAtLeast(0f)
@@ -355,29 +354,48 @@ private fun paintClouds(from: Color, to: Color, screen: Size, clouds: List<Cloud
         }
     }
 
-// La crête est nette : une image moins réduite que pour les nuées évite un bord baveux.
-private const val WAVE_SCALE = 2
-private const val WAVE_STEPS = 64
-private const val WAVE_AMPLITUDE = 0.08f
+// La frontière est fondue : une image réduite suffit, et se peint en quelques centaines de bandes.
+private const val WAVE_SCALE = 6
+/** Demi-largeur du fondu, en fraction de l'écran dans le sens du dégradé. */
+private const val WAVE_SOFTNESS = 0.14f
 
-/** Position de la frontière le long de la vague : [t] et le résultat sont des fractions de l'écran, une période. */
-internal fun waveEdge(t: Float): Float = 0.5f + WAVE_AMPLITUDE * sin(2 * PI.toFloat() * t)
+data class Wave(val phase: Float, val periods: Float, val amplitude: Float)
 
-/** La couleur de départ en haut (à gauche si [horizontal]), celle d'arrivée de l'autre côté de la vague. */
-private fun paintWave(from: Color, to: Color, screen: Size, horizontal: Boolean): ImageBitmap =
+internal fun waveShape(seed: Int): Wave {
+    val random = Random(seed)
+    return Wave(
+        phase = random.nextFloat(),
+        periods = 0.75f + random.nextFloat(),
+        amplitude = 0.07f + 0.09f * random.nextFloat(),
+    )
+}
+
+/** Position de la frontière le long de la vague : [t] et le résultat sont des fractions de l'écran. */
+internal fun waveEdge(wave: Wave, t: Float): Float =
+    0.5f + wave.amplitude * sin(2 * PI.toFloat() * (wave.periods * t + wave.phase))
+
+/** La couleur de départ en haut (à gauche si [horizontal]), fondue dans celle d'arrivée le long de la vague. */
+private fun paintWave(from: Color, to: Color, screen: Size, wave: Wave, horizontal: Boolean): ImageBitmap =
     paintScreen(screen, WAVE_SCALE) {
-        drawRect(from)
-        val path = Path().apply {
-            if (horizontal) moveTo(size.width, 0f) else moveTo(0f, size.height)
-            for (i in 0..WAVE_STEPS) {
-                val t = i / WAVE_STEPS.toFloat()
-                if (horizontal) lineTo(waveEdge(t) * size.width, t * size.height)
-                else lineTo(t * size.width, waveEdge(t) * size.height)
+        val lines = (if (horizontal) size.height else size.width).toInt()
+        val span = if (horizontal) size.width else size.height
+        // De haut en bas, la période tient dans la largeur : à amplitude égale, la vague ferait des pics.
+        val shape = if (horizontal) wave else wave.copy(amplitude = wave.amplitude * 0.6f)
+        for (line in 0 until lines) {
+            val edge = waveEdge(shape, (line + 0.5f) / lines)
+            val start = (edge - WAVE_SOFTNESS) * span
+            val end = (edge + WAVE_SOFTNESS) * span
+            val brush = if (horizontal) {
+                Brush.linearGradient(listOf(from, to), Offset(start, 0f), Offset(end, 0f))
+            } else {
+                Brush.linearGradient(listOf(from, to), Offset(0f, start), Offset(0f, end))
             }
-            lineTo(size.width, size.height)
-            close()
+            drawRect(
+                brush,
+                topLeft = if (horizontal) Offset(0f, line.toFloat()) else Offset(line.toFloat(), 0f),
+                size = if (horizontal) Size(size.width, 1f) else Size(1f, size.height),
+            )
         }
-        drawPath(path, to)
     }
 
 // --- Tile contents ---

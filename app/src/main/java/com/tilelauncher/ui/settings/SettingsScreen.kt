@@ -12,6 +12,8 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -261,13 +263,17 @@ private fun StartPage(
                 )
             },
         ) { picked -> onUpdate { it.copy(gradientStyle = styleOf(picked, wave)) } }
+        val shuffle = { onUpdate { it.copy(gradientSeed = it.gradientSeed + 1) } }
         if (direction != GradientStyle.CLOUDS) {
-            Toggle(stringResource(R.string.gradient_wave), null, wave) { on ->
-                onUpdate { it.copy(gradientStyle = styleOf(direction, on)) }
-            }
-        }
-        if (settings.gradientStyle == GradientStyle.CLOUDS) {
-            MetroButton(stringResource(R.string.gradient_shuffle), { onUpdate { it.copy(gradientSeed = it.gradientSeed + 1) } })
+            Toggle(
+                stringResource(R.string.gradient_wave),
+                null,
+                wave,
+                action = { if (wave) ShuffleIcon(shuffle) },
+            ) { on -> onUpdate { it.copy(gradientStyle = styleOf(direction, on)) } }
+        } else {
+            // Pas d'interrupteur vague pour les nuées : la flèche a sa propre ligne.
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { ShuffleIcon(shuffle) }
         }
     }
 }
@@ -394,16 +400,36 @@ private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** WP toggle: label, then On/Off with a rectangular switch. */
+/** Flèche tournante : tire une autre forme de vague ou de nuées. */
 @Composable
-private fun Toggle(label: String, detail: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun ShuffleIcon(onClick: () -> Unit) {
+    Box(Modifier.size(48.dp).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(
+            painterResource(R.drawable.ic_refresh),
+            stringResource(R.string.gradient_shuffle),
+            Modifier.size(28.dp),
+            tint = LocalMetro.current.foreground,
+        )
+    }
+}
+
+/** WP toggle: label, then On/Off with a rectangular switch ; [action] se place avant l'interrupteur. */
+@Composable
+private fun Toggle(
+    label: String,
+    detail: String?,
+    checked: Boolean,
+    action: @Composable () -> Unit = {},
+    onChange: (Boolean) -> Unit,
+) {
     val metro = LocalMetro.current
     Column(Modifier.fillMaxWidth().clickable { onChange(!checked) }) {
         Text(label, fontSize = 20.sp, fontWeight = SemiLight)
         detail?.let { Text(it, fontSize = 14.sp, color = metro.subtle) }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
             Text(if (checked) stringResource(R.string.toggle_on) else stringResource(R.string.toggle_off), fontSize = 22.sp, fontWeight = SemiLight, modifier = Modifier.weight(1f))
-            Box(Modifier.size(width = 60.dp, height = 26.dp).border(2.dp, metro.foreground).padding(4.dp)) {
+            action()
+            Box(Modifier.padding(start = 12.dp).size(width = 60.dp, height = 26.dp).border(2.dp, metro.foreground).padding(4.dp)) {
                 if (checked) Box(Modifier.fillMaxSize().background(metro.accent))
                 Box(
                     Modifier

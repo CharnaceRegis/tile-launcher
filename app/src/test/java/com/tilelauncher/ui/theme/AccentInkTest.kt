@@ -17,7 +17,7 @@ class AccentInkTest {
     private val cobalt = Color(0xFF0050EF)
 
     private fun gradient(from: Color, to: Color) =
-        Backdrop.Gradient(from, to, GradientStyle.VERTICAL, Size(100f, 200f), emptyList())
+        Backdrop.Gradient(from, to, GradientStyle.VERTICAL, Size(100f, 200f), 0)
 
     @Test
     fun onlyTheLightestAccentsTurnBlack() {
