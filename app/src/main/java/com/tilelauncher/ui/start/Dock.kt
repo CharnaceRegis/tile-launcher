@@ -85,7 +85,7 @@ fun Dock(
                 Box(
                     Modifier
                         .size(cell)
-                        .zIndex(if (dragFrom == i || turn.liftFraction > 0f) 1f else 0f)
+                        .zIndex(if (dragFrom == i) 1f else 0f)
                         .offset { if (dragFrom == i) dragOffset.round() else IntOffset.Zero },
                 ) {
                     if (app != null) {
