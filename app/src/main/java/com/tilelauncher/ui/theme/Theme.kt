@@ -10,7 +10,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -63,6 +65,18 @@ fun inkOn(color: Color): Color {
     val l = color.luminance()
     return if (1.05f / (l + 0.05f) >= (l + 0.05f) / 0.05f) Color.White else Color.Black
 }
+
+/**
+ * Encre d'une surface à l'accent. Le blanc de Windows Phone reste, sauf sur les accents si clairs
+ * qu'il s'y perd (jaune, lime, ambre).
+ */
+fun accentInk(accent: Color): Color =
+    if (1.05f / (accent.luminance() + 0.05f) < MIN_WHITE_CONTRAST) Color.Black else OnTile
+
+private const val MIN_WHITE_CONTRAST = 2.5f
+
+/** Détache un texte blanc des zones claires d'une photo ou d'un dégradé. */
+val ImageTextShadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 1f), blurRadius = 6f)
 
 @Immutable
 data class MetroColors(

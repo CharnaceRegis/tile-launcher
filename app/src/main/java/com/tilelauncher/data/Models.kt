@@ -29,7 +29,17 @@ enum class TileSize(val w: Int, val h: Int) {
     W3H1(3, 1),
     W4H1(4, 1),
     W1H2(1, 2),
-    W3H2(3, 2);
+    W3H2(3, 2),
+    W6H1(6, 1),
+    W5H1(5, 1),
+    W5H2(5, 2),
+    W6H2(6, 2),
+    W1H3(1, 3),
+    W2H3(2, 3),
+    W3H3(3, 3),
+    W4H3(4, 3),
+    W5H3(5, 3),
+    W6H3(6, 3);
 
     /** Une case de large : pas de place pour le nom de l'appli. */
     val compact: Boolean get() = w == 1
@@ -49,8 +59,9 @@ enum class TileKind {
     val sizes: List<TileSize>
         get() = when (this) {
             APP, FOLDER, SHORTCUT -> listOf(
-                TileSize.SMALL, TileSize.W2H1, TileSize.W3H1, TileSize.W4H1,
-                TileSize.W1H2, TileSize.MEDIUM, TileSize.W3H2, TileSize.WIDE,
+                TileSize.SMALL, TileSize.W2H1, TileSize.W3H1, TileSize.W4H1, TileSize.W5H1, TileSize.W6H1,
+                TileSize.W1H2, TileSize.MEDIUM, TileSize.W3H2, TileSize.WIDE, TileSize.W5H2, TileSize.W6H2,
+                TileSize.W1H3, TileSize.W2H3, TileSize.W3H3, TileSize.W4H3, TileSize.W5H3, TileSize.W6H3,
             )
             WIDGET -> listOf(TileSize.MEDIUM, TileSize.WIDE, TileSize.LARGE)
         }
@@ -78,6 +89,8 @@ data class Tile(
     val row: Int = -1,
     /** Couleur choisie (ARGB) ; null : couleur d'accent, ou photo de fond. */
     val color: Int? = null,
+    /** Dossier 1x1 affiché en 2x2 tant qu'il tient peu d'applis ; il reprend sa taille au-delà. */
+    val grown: Boolean = false,
 ) {
     val placed: Boolean get() = col >= 0 && row >= 0
 

@@ -95,6 +95,8 @@
     <string name="gradient_vertical">top to bottom</string>
     <string name="gradient_horizontal">left to right</string>
     <string name="gradient_clouds">clouds</string>
+    <string name="gradient_wave">wave</string>
+    <string name="gradient_preview">gradient preview</string>
     <string name="gradient_shuffle">another layout</string>
     <string name="toggle_on">On</string>
     <string name="toggle_off">Off</string>
@@ -103,7 +105,8 @@
 
     <!-- Réglages : tuiles -->
     <string name="section_icon_style">icon style</string>
-    <string name="icon_style_glyph">glyph (white, where the app provides one)</string>
+    <string name="icon_style_glyph">glyph</string>
+    <string name="icon_style_glyph_detail">Glyph: white icon, where the app provides one.</string>
     <string name="icon_style_color">full color</string>
     <string name="section_icon_pack">icon pack</string>
     <string name="icon_pack_none">none</string>
@@ -138,4 +141,5 @@
     <string name="toast_cant_open_info">Couldn\'t open app info</string>
     <string name="toast_cant_uninstall">Couldn\'t uninstall %s</string>
     <string name="toast_shortcut_gone">That shortcut isn\'t available any more</string>
+    <string name="all_apps">All apps</string>
 </resources>

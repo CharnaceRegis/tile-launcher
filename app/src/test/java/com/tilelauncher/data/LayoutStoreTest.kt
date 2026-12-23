@@ -56,11 +56,11 @@ class LayoutStoreTest {
 
     @Test
     fun everyFreeSizeSurvivesSavingAndLoading() {
-        // Les 8 tailles du sélecteur : 1 à 4 cases de large, 1 ou 2 de haut.
+        // Les 18 tailles du sélecteur : 1 à 6 cases de large, 1 à 3 de haut.
         val sizes = TileKind.SHORTCUT.sizes
-        assertEquals((1..2).flatMap { h -> (1..4).map { w -> w to h } }, sizes.map { it.w to it.h })
+        assertEquals((1..3).flatMap { h -> (1..6).map { w -> w to h } }, sizes.map { it.w to it.h })
         val tiles = sizes.mapIndexed { i, size ->
-            Tile(id = i + 1L, kind = TileKind.SHORTCUT, size = size, shortcut = ShortcutRef("p", "s$i", 0), col = 0, row = 2 * i)
+            Tile(id = i + 1L, kind = TileKind.SHORTCUT, size = size, shortcut = ShortcutRef("p", "s$i", 0), col = 0, row = 3 * i)
         }
         assertEquals(tiles, LayoutStore.restore(JSONArray(LayoutStore.encode(tiles).toString())))
     }

@@ -41,7 +41,7 @@ import com.tilelauncher.data.Shortcuts
 import com.tilelauncher.data.Tile
 import com.tilelauncher.data.TileKind
 import com.tilelauncher.data.TileSize
-import com.tilelauncher.ui.settings.MetroButton
+import com.tilelauncher.ui.MetroButton
 import com.tilelauncher.ui.theme.MetroTheme
 import com.tilelauncher.ui.theme.OnTile
 import com.tilelauncher.ui.theme.metroColors

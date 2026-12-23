@@ -43,6 +43,9 @@ import com.tilelauncher.data.Tile
 import com.tilelauncher.data.TilePlacement
 import com.tilelauncher.data.TileKind
 import com.tilelauncher.data.TileSize
+import com.tilelauncher.data.hiddenIds
+import com.tilelauncher.data.sampleSize
+import com.tilelauncher.data.shown
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -86,7 +89,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val startItems: StateFlow<List<StartItem>> = combine(tiles.filterNotNull(), repository.apps) { tiles, apps ->
         val byKey = apps.associateBy { it.key }
         // Une tuile revenue avec son application peut avoir perdu sa place entre-temps.
-        resolve(TilePlacement.settle(tiles, hiddenIds(tiles, byKey)), byKey)
+        val hidden = hiddenIds(tiles, presence(byKey))
+        resolve(shown(tiles, hidden), hidden, byKey)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val pinnedKeys: StateFlow<Set<AppKey>> = tiles.filterNotNull()
@@ -135,27 +139,30 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    private fun resolve(tiles: List<Tile>, byKey: Map<AppKey, AppEntry>): List<StartItem> {
+    /** Dit si l'application ou le raccourci d'une tuile est installé. */
+    private fun presence(byKey: Map<AppKey, AppEntry>): (Tile) -> Boolean {
         val installed = byKey.keys.mapTo(HashSet()) { it.component.packageName to it.userSerial }
-        val children = tiles.filter { it.parentId != null }.groupBy { it.parentId }
-        return tiles.filter { it.parentId == null }.mapNotNull { t ->
-            when (t.kind) {
-                TileKind.APP -> t.app?.let(byKey::get)?.let { StartItem.App(t, it) }
-                TileKind.FOLDER -> children[t.id].orEmpty()
-                    .mapNotNull { c -> c.app?.let(byKey::get)?.let { StartItem.App(c, it) } }
-                    .takeIf { it.isNotEmpty() }
-                    ?.let { StartItem.Folder(t, it) }
-                TileKind.WIDGET -> t.widgetId?.let { StartItem.Widget(t) }
-                // Shown while the owning app is installed for that profile.
-                TileKind.SHORTCUT -> t.shortcut
-                    ?.takeIf { ref -> installed.contains(ref.packageName to ref.userSerial) }
-                    ?.let { StartItem.Shortcut(t, it, t.title.orEmpty()) }
-            }
+        return { t ->
+            // Un raccourci reste tant que l'appli qui le possède est installée pour ce profil.
+            if (t.kind == TileKind.SHORTCUT) t.shortcut?.let { (it.packageName to it.userSerial) in installed } == true
+            else t.app in byKey
         }
     }
 
-    private fun hiddenIds(tiles: List<Tile>, byKey: Map<AppKey, AppEntry>): Set<Long> =
-        LayoutOps.topLevel(tiles).mapTo(HashSet()) { it.id } - resolve(tiles, byKey).mapTo(HashSet()) { it.tile.id }
+    private fun resolve(tiles: List<Tile>, hidden: Set<Long>, byKey: Map<AppKey, AppEntry>): List<StartItem> {
+        val children = tiles.filter { it.parentId != null && it.id !in hidden }.groupBy { it.parentId }
+        return tiles.filter { it.parentId == null && it.id !in hidden }.mapNotNull { t ->
+            when (t.kind) {
+                TileKind.APP -> t.app?.let(byKey::get)?.let { StartItem.App(t, it) }
+                TileKind.FOLDER -> StartItem.Folder(
+                    t,
+                    children[t.id].orEmpty().mapNotNull { c -> c.app?.let(byKey::get)?.let { StartItem.App(c, it) } },
+                )
+                TileKind.WIDGET -> StartItem.Widget(t)
+                TileKind.SHORTCUT -> t.shortcut?.let { StartItem.Shortcut(t, it, t.title.orEmpty()) }
+            }
+        }
+    }
 
     // --- Apps ---
 
@@ -210,8 +217,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Applies [transform] to the layout as shown on Start, along with the ids of its hidden tiles. */
     private fun asShown(transform: (List<Tile>, Set<Long>) -> List<Tile>): (List<Tile>) -> List<Tile> = { tiles ->
-        val hidden = hiddenIds(tiles, apps.value.associateBy { it.key })
-        transform(TilePlacement.settle(tiles, hidden), hidden)
+        val hidden = hiddenIds(tiles, presence(apps.value.associateBy { it.key }))
+        LayoutOps.sizeFolders(transform(shown(tiles, hidden), hidden), hidden)
     }
 
     /** Frees what removed tiles held: widget ids, shortcut pins and cached icons. */
@@ -335,12 +342,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private fun decode(uri: Uri, targetMax: Int): Bitmap =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(app.contentResolver, uri)) { decoder, info, _ ->
-                val longest = max(info.size.width, info.size.height)
-                if (longest > targetMax * 2) decoder.setTargetSampleSize(longest / (targetMax * 2).coerceAtLeast(1))
+                val sample = sampleSize(max(info.size.width, info.size.height), targetMax)
+                if (sample > 1) decoder.setTargetSampleSize(sample)
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             }
         } else {
-            app.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it) }
+            // Avant Android 9 : une première lecture pour les dimensions, une seconde sous-échantillonnée.
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            fun read() = app.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, options) }
+            read()
+            options.inSampleSize = sampleSize(max(options.outWidth, options.outHeight), targetMax)
+            options.inJustDecodeBounds = false
+            read()!!
         }
 
     private fun centerCrop(src: Bitmap, w: Int, h: Int): Bitmap {

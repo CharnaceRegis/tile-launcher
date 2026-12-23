@@ -39,6 +39,7 @@ import com.tilelauncher.data.AppKey
 import com.tilelauncher.data.DockOps
 import com.tilelauncher.data.TileSize
 import com.tilelauncher.ui.theme.LocalMetro
+import com.tilelauncher.ui.tile.squareInk
 import com.tilelauncher.ui.tile.AppTileFront
 import com.tilelauncher.ui.tile.Backdrop
 import com.tilelauncher.ui.tile.TileFrame
@@ -46,7 +47,7 @@ import com.tilelauncher.ui.tile.TileTransform
 import com.tilelauncher.ui.tile.rememberTileIcon
 import kotlin.math.roundToInt
 
-/** 6 cases d'applis et la flèche : 7 cases égales. */
+/** Les cases d'applis et la flèche, toutes égales. */
 const val DOCK_CELLS = DockOps.SLOTS + 1
 
 /**
@@ -84,7 +85,7 @@ fun Dock(
                 Box(
                     Modifier
                         .size(cell)
-                        .zIndex(if (dragFrom == i || turn.liftFraction > 0f) 1f else 0f)
+                        .zIndex(if (dragFrom == i) 1f else 0f)
                         .offset { if (dragFrom == i) dragOffset.round() else IntOffset.Zero },
                 ) {
                     if (app != null) {
@@ -120,7 +121,7 @@ fun Dock(
                                     )
                                 },
                         ) {
-                            AppTileFront(icon, TileSize.SMALL, cell, cell)
+                            AppTileFront(icon, TileSize.SMALL, cell, cell, squareInk(accent, backdrop))
                         }
                         DropdownMenu(expanded = menuFor == i, onDismissRequest = { menuFor = null }) {
                             DropdownMenuItem(text = { Text(stringResource(R.string.unpin_from_dock)) }, onClick = {

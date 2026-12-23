@@ -10,11 +10,11 @@ An Android home screen inspired by the Windows Phone 8.1 Start screen. See [docs
 
 **Where this version went.** The goal became a launcher that is fluid, fast and easy to use, so it grew in another direction (December 2026):
 
-1. **Static tiles.** Live tiles, notification access and animations were removed. Tiles are placed freely on a 6-column grid, in 8 sizes, and grouped into folders.
+1. **Static tiles.** Live tiles, notification access and animations were removed. Tiles are placed freely on a 6-column grid, in 18 sizes, and grouped into folders.
 2. **Lighter icons.** White icons take less memory, and the cache is bounded.
 3. **Moving from Nova.** A Nova Launcher backup can be imported, whole or dock only.
 4. **French.** The interface speaks English and French, and the screen is locked to portrait.
-5. **A dock.** Six apps stay at the bottom while the tiles scroll behind them.
+5. **A dock.** Five apps stay at the bottom while the tiles scroll behind them.
 6. **Personal touches.** One color per tile, your own icon for an app.
 7. **Backdrop.** A two-color gradient or clouds, as an alternative to the background picture, shown through the tiles and the app list. An animated plasma was considered and dropped.
 
@@ -31,7 +31,7 @@ One animation came back along the way: the tile you launch, and only that one, t
 - Portrait only, in English or French.
 
 **Dock**
-- Six app slots and the all-apps arrow, fixed at the bottom. Tiles scroll behind it, blurred (Android 12+).
+- Five app slots and the all-apps arrow, fixed at the bottom. Tiles scroll behind it, blurred (Android 12+).
 - Long-press an app in the list to pin it to the dock. Long-press a dock app to unpin it, or drag it to another slot.
 - Hidden while a folder is open, a tile menu is shown, or in edit mode.
 
@@ -52,7 +52,7 @@ One animation came back along the way: the tile you launch, and only that one, t
 - Long-press an app in the list, or use "…" in edit mode, to see its shortcuts ("New email", "New chat"). Tap one to open it, or tap the pin to make it a tile.
 
 **Elsewhere**
-- App list: swipe left or tap →. Search (Enter opens the top result), letter groups, a–z jump grid, same background as the tiles. Long-press an app to pin it, open app info or uninstall.
+- App list: swipe left, swipe down on Start (from the top of the grid, or anywhere on the dock), swipe up from the dock, or tap →. Search (Enter opens the top result), letter groups, a–z jump grid, same background as the tiles. Long-press an app to pin it, open app info or uninstall.
 - Long-press empty space on Start to add an Android widget (shown inside a tile), tidy the tiles (removes the gaps, can be undone), or open settings.
 - Settings pivot with pages for theme, start, tiles and backup:
   - Icon style: glyph or full color.
@@ -91,5 +91,5 @@ To switch back to the stock launcher, go to Settings → Apps → Default apps �
 
 - App window close and Recents animations belong to the system (One UI Home / Pixel Launcher own gestures and Recents). Third-party launchers can't animate them.
 - Layout is stored as JSON in the app's files directory, covered by Android Auto Backup. Settings use SharedPreferences.
-- App, folder and shortcut tiles take any size from 1 to 4 cells wide and 1 or 2 high. Widget tiles keep medium, wide and 4×4.
+- App, folder and shortcut tiles take any size from 1 to 6 cells wide and 1 to 3 high. Widget tiles keep medium, wide and 4×4.
 - Selawik is Microsoft's open-source font under the SIL OFL ([SELAWIK_LICENSE.txt](SELAWIK_LICENSE.txt)). No Segoe or other Microsoft assets are bundled.

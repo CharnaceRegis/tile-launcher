@@ -9,7 +9,7 @@ import org.json.JSONObject
  */
 object DockOps {
 
-    const val SLOTS = 6
+    const val SLOTS = 5
 
     fun <T> empty(): List<T?> = List(SLOTS) { null }
 
@@ -42,12 +42,17 @@ object DockOps {
     fun <T> encode(dock: List<T?>, write: (T) -> JSONObject): JSONArray =
         JSONArray().apply { dock.forEach { put(it?.let(write) ?: JSONObject.NULL) } }
 
-    /** Lit un dock d'un fichier non sûr : une entrée illisible devient une case vide, le reste est gardé. */
+    /**
+     * Lit un dock d'un fichier non sûr : une entrée illisible devient une case vide, le reste est gardé.
+     * Au-delà de [SLOTS] (dock enregistré plus large), une appli reprend la première case libre, sinon elle est laissée.
+     */
     fun <T> decode(array: JSONArray, read: (JSONObject) -> T?): List<T?> {
         val out = MutableList<T?>(SLOTS) { null }
-        for (i in 0 until minOf(array.length(), SLOTS)) {
+        for (i in 0 until array.length()) {
             val item = array.optJSONObject(i)?.let { runCatching { read(it) }.getOrNull() } ?: continue
-            if (item !in out) out[i] = item
+            if (item in out) continue
+            val slot = if (i < SLOTS) i else out.indexOf(null)
+            if (slot >= 0) out[slot] = item
         }
         return out
     }

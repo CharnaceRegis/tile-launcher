@@ -1,7 +1,5 @@
 package com.tilelauncher.ui.start
 
-import com.tilelauncher.R
-import androidx.compose.ui.res.stringResource
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.graphics.Rect
@@ -12,6 +10,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,31 +43,34 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -78,40 +80,40 @@ import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
+import com.tilelauncher.R
 import com.tilelauncher.data.AppEntry
 import com.tilelauncher.data.AppKey
 import com.tilelauncher.data.GRID_COLUMNS
 import com.tilelauncher.data.IconLoader
 import com.tilelauncher.data.LauncherSettings
-import com.tilelauncher.data.StartItem
+import com.tilelauncher.data.LayoutOps
 import com.tilelauncher.data.ShortcutRef
+import com.tilelauncher.data.StartItem
 import com.tilelauncher.data.Tile
 import com.tilelauncher.data.TileSize
 import com.tilelauncher.data.packTiles
-import com.tilelauncher.ui.tile.ShortcutMenuActions
-import com.tilelauncher.ui.tile.ShortcutMenuItems
-import androidx.compose.foundation.Image
-import androidx.compose.runtime.produceState
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import com.tilelauncher.ui.theme.LocalMetro
-import com.tilelauncher.ui.theme.OnTile
 import com.tilelauncher.ui.theme.inkOn
 import com.tilelauncher.ui.tile.AppTileFront
 import com.tilelauncher.ui.tile.Backdrop
-import com.tilelauncher.ui.tile.rememberBackdrop
 import com.tilelauncher.ui.tile.FlatTileFace
 import com.tilelauncher.ui.tile.FolderTileContent
+import com.tilelauncher.ui.tile.ShortcutMenuActions
+import com.tilelauncher.ui.tile.ShortcutMenuItems
 import com.tilelauncher.ui.tile.TileFrame
 import com.tilelauncher.ui.tile.TileLabel
 import com.tilelauncher.ui.tile.TileTransform
+import com.tilelauncher.ui.tile.rememberBackdrop
+import com.tilelauncher.ui.tile.squareInk
 import com.tilelauncher.ui.tile.rememberTileIcon
 import com.tilelauncher.ui.tile.tintedWith
 import com.tilelauncher.widgets.WidgetView
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.isActive
-import kotlin.math.roundToInt
+import kotlinx.coroutines.withContext
 
 private val ScreenMargin = 12.dp
 private val TileGap = 6.dp
@@ -214,7 +216,17 @@ fun StartScreen(
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Haut de la bande du dock, qui ne défile pas : le geste vers le bas y ouvre la liste même grille défilée.
+    val dockTop = remember { floatArrayOf(Float.MAX_VALUE) }
+    fun idle() = controller.editingId == null && controller.dragId == null && controller.openFolderId == null
+    BoxWithConstraints(
+        Modifier.fillMaxSize().listSwipe(
+            down = { at -> (scrollState.value == 0 || at.y >= dockTop[0]) && idle() },
+            // Vers le haut, depuis le dock seulement : ailleurs le geste fait défiler les tuiles.
+            up = { at -> at.y >= dockTop[0] && idle() },
+            onSwipe = actions::openAppList,
+        ),
+    ) {
         val widthPx = constraints.maxWidth.toFloat()
         val viewportPx = constraints.maxHeight.toFloat()
         val marginPx = with(density) { ScreenMargin.toPx() }
@@ -384,7 +396,12 @@ fun StartScreen(
                         SizePicker(
                             expanded = sizeMenuOpen,
                             current = selected.tile.size,
-                            sizes = selected.tile.kind.sizes,
+                            // Un dossier de si peu d'applis reviendrait aussitôt en 2x2 : le 1x1 n'est pas proposé.
+                            sizes = if (selected is StartItem.Folder && selected.children.size <= LayoutOps.SMALL_FOLDER_APPS) {
+                                selected.tile.kind.sizes - TileSize.SMALL
+                            } else {
+                                selected.tile.kind.sizes
+                            },
                             onPick = {
                                 sizeMenuOpen = false
                                 actions.resize(selected.tile.id, it)
@@ -457,7 +474,12 @@ fun StartScreen(
         val dockVisible = controller.openFolderId == null && controller.menuAt == null &&
             controller.editingId == null && controller.dragId == null
         if (dockVisible) {
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .onGloballyPositioned { dockTop[0] = it.positionInParent().y },
+            ) {
                 DockBackdrop(gridLayer, viewportPx, Modifier.matchParentSize())
                 Column {
                     Dock(
@@ -526,8 +548,8 @@ private fun StartTile(
     onTap: (Rect?) -> Unit,
 ) {
     val color = item.tile.fill()
-    val ink = item.tile.ink()
     val shownBackdrop = backdrop.takeIf { item.tile.color == null }
+    val ink = item.tile.ink(shownBackdrop)
     val size = item.tile.size
     when (item) {
         is StartItem.App -> {
@@ -538,10 +560,11 @@ private fun StartTile(
         }
         is StartItem.Folder -> {
             TileFrame(widthDp, heightDp, color, shownBackdrop, transform, !editing, onTap) {
-                FolderTileContent(item.children, size, env.iconLoader, ink)
                 // Plat : les miniatures prennent la hauteur, le nom n'a plus de place.
-                val title = item.tile.title
-                if (title != null && !size.compact && !size.flat) TileLabel(title, labelSize, ink)
+                val title = item.tile.title?.takeIf { !size.compact && !size.flat }
+                val labelHeight = if (title == null) 0.dp else with(LocalDensity.current) { labelSize.toDp() } * 1.4f + 5.dp
+                FolderTileContent(item.children, size, env.iconLoader, ink, labelHeight)
+                if (title != null) TileLabel(title, labelSize, ink)
             }
         }
         is StartItem.Shortcut -> {
@@ -570,7 +593,8 @@ private fun StartTile(
 @Composable
 private fun Tile.fill(): Color = color?.let(::Color) ?: LocalMetro.current.accent
 
-private fun Tile.ink(): Color = color?.let { inkOn(Color(it)) } ?: OnTile
+@Composable
+private fun Tile.ink(backdrop: Backdrop?): Color = color?.let { inkOn(Color(it)) } ?: squareInk(LocalMetro.current.accent, backdrop)
 
 /** Face d'une tuile d'application : nom sous l'icône, à côté sur une tuile plate, absent sur une case de large. */
 @Composable
@@ -693,7 +717,7 @@ private fun FolderOverlay(
                             val icon = rememberTileIcon(child.app, env.iconLoader)
                             var styleOpen by remember { mutableStateOf(false) }
                             TileFrame(w, h, child.tile.fill(), backdrop.takeIf { child.tile.color == null }, turn, true, { bounds -> launchAnimated(child.tile.id) { actions.launch(child.app, bounds) } }) {
-                                AppFace(icon, child.app.label, childSize, w, h, LabelSize, child.tile.ink())
+                                AppFace(icon, child.app.label, childSize, w, h, LabelSize, child.tile.ink(backdrop))
                             }
                             DropdownMenu(expanded = controller.childMenuId == child.tile.id, onDismissRequest = { controller.childMenuId = null }) {
                                 DropdownMenuItem(text = { Text(stringResource(R.string.customize)) }, onClick = {

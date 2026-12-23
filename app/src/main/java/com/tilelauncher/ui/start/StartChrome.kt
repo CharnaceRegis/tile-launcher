@@ -1,5 +1,8 @@
 package com.tilelauncher.ui.start
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.LocalIndication
 import com.tilelauncher.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
@@ -133,8 +137,8 @@ private fun DrawScope.drawDiagonalArrow(ink: Color, stroke: Float) {
 @Composable
 fun SizePicker(expanded: Boolean, current: TileSize, sizes: List<TileSize>, onPick: (TileSize) -> Unit, onDismiss: () -> Unit) {
     val metro = LocalMetro.current
-    val pitch = 10.dp
-    val dot = 6.dp
+    val pitch = 6.dp
+    val dot = 4.dp
     // Même largeur pour chaque choix : les dessins de même largeur tombent l'un sous l'autre.
     val slot = maxOf(48.dp, pitch * sizes.maxOf { it.w } + 16.dp)
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RectangleShape, containerColor = metro.chrome) {
@@ -208,14 +212,25 @@ fun StylePicker(
 @Composable
 fun AllAppsArrow(onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 44.dp) {
     val color = LocalMetro.current.foreground
+    val label = stringResource(R.string.all_apps)
+    val interaction = remember { MutableInteractionSource() }
+    // Le cliquable mesure 48 dp pour de bon : la zone étendue de Compose perd face à la grille qui passe dessous.
+    // requiredSize : la cellule du dock est plus étroite que 48 dp sous 396 dp de large.
     Box(
         modifier
-            .size(size)
-            .clip(CircleShape)
-            .border(2.dp, color, CircleShape)
-            .clickable(onClick = onClick),
+            .semantics { contentDescription = label }
+            .requiredSize(maxOf(size, 48.dp))
+            .clickable(interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.fillMaxSize().padding(13.dp)) {
+        Canvas(
+            Modifier
+                .size(size)
+                .clip(CircleShape)
+                .indication(interaction, LocalIndication.current)
+                .border(2.dp, color, CircleShape)
+                .padding(13.dp),
+        ) {
             val stroke = 2.dp.toPx()
             val midY = this.size.height / 2
             drawLine(color, Offset(0f, midY), Offset(this.size.width, midY), stroke, StrokeCap.Square)

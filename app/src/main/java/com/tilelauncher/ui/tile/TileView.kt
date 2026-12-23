@@ -4,23 +4,30 @@ import android.graphics.Rect
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,17 +45,23 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -57,29 +70,39 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.toSize
 import com.tilelauncher.data.AppEntry
-import com.tilelauncher.data.IconLoader
 import com.tilelauncher.data.GradientStyle
+import com.tilelauncher.data.IconLoader
 import com.tilelauncher.data.LauncherSettings
 import com.tilelauncher.data.StartItem
 import com.tilelauncher.data.TileSize
+import com.tilelauncher.data.folderGrid
+import com.tilelauncher.data.folderRowColumns
+import com.tilelauncher.ui.theme.ImageTextShadow
+import com.tilelauncher.ui.theme.LocalMetro
 import com.tilelauncher.ui.theme.OnTile
 import com.tilelauncher.ui.theme.SemiLight
+import com.tilelauncher.ui.theme.accentInk
+import kotlin.math.PI
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.delay
 
 private const val MAX_TILT_DEGREES = 10f
 
 /**
  * Transformation par tuile : mode édition, tourniquet au lancement (rotationY autour de [pivotFractionX])
- * et saut des tuiles du dock ([liftFraction] : montée, en hauteurs de tuile).
+ * ou retournement d'une tuile du dock.
  */
 data class TileTransform(
     val rotationY: Float = 0f,
     val alpha: Float = 1f,
     val scale: Float = 1f,
     val pivotFractionX: Float = 0.5f,
-    val liftFraction: Float = 0f,
 )
 
 /** Start background showing through tiles. */
@@ -87,12 +110,27 @@ sealed interface Backdrop {
     /** Photo. [shift] is read at draw time so scrolling redraws without recomposing. */
     class Image(val image: ImageBitmap, val shift: () -> Float) : Backdrop
 
-    /** Dégradé fixé à l'écran, de taille [screen] ; [clouds] ne sert qu'en mode nuées. */
-    class Gradient(val from: Color, val to: Color, val style: GradientStyle, val screen: Size, clouds: List<Cloud>) : Backdrop {
-        /** Les nuées sont peintes une fois : empiler un dégradé radial par tache dans chaque tuile saccade. */
-        val cloudImage: ImageBitmap? = if (style == GradientStyle.CLOUDS) paintClouds(from, to, screen, clouds) else null
+    /** Dégradé fixé à l'écran, de taille [screen] ; [seed] tire la forme des nuées ou de la vague. */
+    class Gradient(val from: Color, val to: Color, val style: GradientStyle, val screen: Size, seed: Int) : Backdrop {
+        /** Nuées et vague sont peintes une fois : empiler les dégradés radiaux dans chaque tuile saccade. */
+        val painted: ImageBitmap? = when (style) {
+            GradientStyle.CLOUDS -> paintClouds(from, to, screen, cloudLayout(seed))
+            GradientStyle.WAVE -> paintWave(from, to, screen, waveShape(seed), horizontal = false)
+            GradientStyle.WAVE_HORIZONTAL -> paintWave(from, to, screen, waveShape(seed), horizontal = true)
+            GradientStyle.VERTICAL, GradientStyle.HORIZONTAL -> null
+        }
     }
 }
+
+/** Encre sur ce fond : noire sur un dégradé clair d'un bout à l'autre, blanche sinon (photo comprise). */
+val Backdrop.ink: Color
+    get() = if (this is Backdrop.Gradient && accentInk(from) == Color.Black && accentInk(to) == Color.Black) Color.Black else OnTile
+
+/** Encre d'un carré à l'accent : derrière un fond, l'accent ne se voit pas. */
+fun squareInk(accent: Color, backdrop: Backdrop?): Color = backdrop?.ink ?: accentInk(accent)
+
+/** L'ombre ne sert qu'à un texte blanc posé sur un fond. */
+fun inkShadow(backdrop: Backdrop?): Shadow? = ImageTextShadow.takeIf { backdrop?.ink == OnTile }
 
 /**
  * Le fond vu à travers les carrés d'un écran de taille [screen] : dégradé, sinon photo, sinon rien.
@@ -105,7 +143,7 @@ fun rememberBackdrop(background: ImageBitmap?, settings: LauncherSettings, scree
             // Le dégradé est fixé à l'écran : les tuiles en montrent chacune leur portion.
             settings.gradient -> Backdrop.Gradient(
                 Color(settings.gradientFrom), Color(settings.gradientTo), settings.gradientStyle,
-                screen, cloudLayout(settings.gradientSeed),
+                screen, settings.gradientSeed,
             )
             else -> background?.let { img ->
                 val extra = (img.height - screen.height).coerceAtLeast(0f)
@@ -120,6 +158,39 @@ fun Modifier.backdropSquare(color: Color, backdrop: Backdrop?): Modifier {
     var position by remember { mutableStateOf<Offset?>(null) }
     return onGloballyPositioned { position = it.positionInWindow() }
         .drawBehind { drawTileBackground(color, backdrop, if (backdrop == null) null else position) }
+}
+
+// Tuiles factices de l'aperçu, en cases d'une grille de 6 colonnes : x, y, largeur, hauteur.
+private val PREVIEW_TILES = listOf(
+    intArrayOf(0, 1, 2, 2), intArrayOf(2, 1, 4, 2), intArrayOf(0, 3, 3, 3), intArrayOf(3, 3, 3, 3),
+    intArrayOf(0, 6, 4, 2), intArrayOf(4, 6, 2, 2), intArrayOf(0, 8, 2, 2), intArrayOf(2, 8, 2, 2),
+    intArrayOf(4, 8, 2, 2), intArrayOf(0, 10, 6, 2),
+)
+
+/** Miniature de l'accueil : le dégradé des réglages vu à travers des tuiles factices, aux proportions de l'écran. */
+@Composable
+fun BackdropPreview(settings: LauncherSettings, description: String, modifier: Modifier = Modifier) {
+    val window = LocalWindowInfo.current.containerSize
+    var screen by remember { mutableStateOf(Size.Zero) }
+    val backdrop = if (screen == Size.Zero) null else rememberBackdrop(null, settings, screen) { 0 }
+    Canvas(
+        modifier
+            .aspectRatio(window.width.toFloat() / window.height.coerceAtLeast(1), matchHeightConstraintsFirst = true)
+            .border(2.dp, LocalMetro.current.subtle)
+            .onSizeChanged { screen = it.toSize() }
+            .semantics { contentDescription = description },
+    ) {
+        if (backdrop == null) return@Canvas
+        val cell = size.width / 6
+        val gap = 1.dp.toPx()
+        for ((x, y, w, h) in PREVIEW_TILES) {
+            val left = x * cell + gap
+            val top = y * cell + gap
+            inset(left, top, size.width - (x + w) * cell + gap, size.height - (y + h) * cell + gap) {
+                drawTileBackground(Color.Black, backdrop, Offset(left, top))
+            }
+        }
+    }
 }
 
 /** Tache d'une nuée : centre en fractions de l'écran, rayon en fraction de sa largeur. */
@@ -193,7 +264,6 @@ fun TileFrame(
                 rotationY = tiltY + transform.rotationY
                 scaleX = pressScale * transform.scale
                 scaleY = pressScale * transform.scale
-                translationY = -transform.liftFraction * size.height
                 alpha = transform.alpha
                 transformOrigin = TransformOrigin(transform.pivotFractionX, 0.5f)
                 cameraDistance = 12 * density
@@ -216,8 +286,14 @@ fun TileFrame(
                     }
                 }
             },
-        content = content,
-    )
+    ) {
+        val shadow = inkShadow(backdrop)
+        if (shadow == null) {
+            content()
+        } else {
+            CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(shadow = shadow)) { content() }
+        }
+    }
 }
 
 private fun DrawScope.drawTileBackground(color: Color, backdrop: Backdrop?, pos: Offset?) {
@@ -241,11 +317,11 @@ private fun DrawScope.drawTileBackground(color: Color, backdrop: Backdrop?, pos:
 }
 
 private fun DrawScope.drawGradient(gradient: Backdrop.Gradient, pos: Offset) {
-    val clouds = gradient.cloudImage
-    if (clouds != null) {
+    val painted = gradient.painted
+    if (painted != null) {
         clipRect {
             translate(-pos.x, -pos.y) {
-                drawImage(clouds, dstSize = IntSize(gradient.screen.width.toInt(), gradient.screen.height.toInt()))
+                drawImage(painted, dstSize = IntSize(gradient.screen.width.toInt(), gradient.screen.height.toInt()))
             }
         }
         return
@@ -258,13 +334,18 @@ private fun DrawScope.drawGradient(gradient: Backdrop.Gradient, pos: Offset) {
 // Les taches sont floues : une image réduite, agrandie au dessin, ne se voit pas.
 private const val CLOUD_SCALE = 8
 
-private fun paintClouds(from: Color, to: Color, screen: Size, clouds: List<Cloud>): ImageBitmap {
+private fun paintScreen(screen: Size, scale: Int, paint: DrawScope.() -> Unit): ImageBitmap {
     val image = ImageBitmap(
-        (screen.width.toInt() / CLOUD_SCALE).coerceAtLeast(1),
-        (screen.height.toInt() / CLOUD_SCALE).coerceAtLeast(1),
+        (screen.width.toInt() / scale).coerceAtLeast(1),
+        (screen.height.toInt() / scale).coerceAtLeast(1),
     )
     val size = Size(image.width.toFloat(), image.height.toFloat())
-    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), size) {
+    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), size, paint)
+    return image
+}
+
+private fun paintClouds(from: Color, to: Color, screen: Size, clouds: List<Cloud>): ImageBitmap =
+    paintScreen(screen, CLOUD_SCALE) {
         drawRect(from)
         for (cloud in clouds) {
             val color = if (cloud.isEnd) to else from
@@ -272,15 +353,66 @@ private fun paintClouds(from: Color, to: Color, screen: Size, clouds: List<Cloud
             drawRect(Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), center, cloud.radius * size.width))
         }
     }
-    return image
+
+// La frontière est fondue : une image réduite suffit, et se peint en quelques centaines de bandes.
+private const val WAVE_SCALE = 6
+/** Demi-largeur du fondu, en fraction de l'écran dans le sens du dégradé. */
+private const val WAVE_SOFTNESS = 0.14f
+
+data class Wave(val phase: Float, val periods: Float, val amplitude: Float)
+
+internal fun waveShape(seed: Int): Wave {
+    val random = Random(seed)
+    return Wave(
+        phase = random.nextFloat(),
+        periods = 0.75f + random.nextFloat(),
+        amplitude = 0.07f + 0.09f * random.nextFloat(),
+    )
 }
 
+/** Position de la frontière le long de la vague : [t] et le résultat sont des fractions de l'écran. */
+internal fun waveEdge(wave: Wave, t: Float): Float =
+    0.5f + wave.amplitude * sin(2 * PI.toFloat() * (wave.periods * t + wave.phase))
+
+/** La couleur de départ en haut (à gauche si [horizontal]), fondue dans celle d'arrivée le long de la vague. */
+private fun paintWave(from: Color, to: Color, screen: Size, wave: Wave, horizontal: Boolean): ImageBitmap =
+    paintScreen(screen, WAVE_SCALE) {
+        val lines = (if (horizontal) size.height else size.width).toInt()
+        val span = if (horizontal) size.width else size.height
+        // De haut en bas, la période tient dans la largeur : à amplitude égale, la vague ferait des pics.
+        val shape = if (horizontal) wave else wave.copy(amplitude = wave.amplitude * 0.6f)
+        for (line in 0 until lines) {
+            val edge = waveEdge(shape, (line + 0.5f) / lines)
+            val start = (edge - WAVE_SOFTNESS) * span
+            val end = (edge + WAVE_SOFTNESS) * span
+            val brush = if (horizontal) {
+                Brush.linearGradient(listOf(from, to), Offset(start, 0f), Offset(end, 0f))
+            } else {
+                Brush.linearGradient(listOf(from, to), Offset(0f, start), Offset(0f, end))
+            }
+            drawRect(
+                brush,
+                topLeft = if (horizontal) Offset(0f, line.toFloat()) else Offset(line.toFloat(), 0f),
+                size = if (horizontal) Size(size.width, 1f) else Size(1f, size.height),
+            )
+        }
+    }
+
 // --- Tile contents ---
+
+private const val RETRY_ICON_MS = 5_000L
 
 @Composable
 fun rememberTileIcon(app: AppEntry, iconLoader: IconLoader): IconLoader.TileIcon? {
     val version by iconLoader.version.collectAsState()
-    val icon by produceState(iconLoader.cached(app), app.key, version) { value = iconLoader.load(app) }
+    val icon by produceState(iconLoader.cached(app), app.key, version) {
+        value = iconLoader.load(app)
+        // Lecture ratée : un second essai, le temps que le téléphone finisse par exemple de démarrer.
+        if (value?.missing == true) {
+            delay(RETRY_ICON_MS)
+            value = iconLoader.load(app)
+        }
+    }
     return icon
 }
 
@@ -325,38 +457,63 @@ fun BoxScope.AppTileFront(icon: IconLoader.TileIcon?, size: TileSize, width: Dp,
     icon?.let { Image(it.bitmap, null, Modifier.align(Alignment.Center).size((shortSide * fraction).dp), colorFilter = it.tintedWith(ink)) }
 }
 
-/** Folder tile: miniature tiles of what's inside. */
+/** Folder tile: miniature tiles of what's inside. [labelHeight] : place à laisser au nom en bas. */
 @Composable
-fun BoxScope.FolderTileContent(children: List<StartItem.App>, size: TileSize, iconLoader: IconLoader, ink: Color = OnTile) {
-    // Environ trois miniatures pour deux cases de large ; une tuile d'une case de large n'a pas de
-    // nom, ses miniatures descendent jusqu'en bas (2 par case).
-    val (columns, rows) = when {
-        size == TileSize.LARGE -> 6 to 5
-        size.compact -> 2 to 2 * size.h
-        else -> (size.w * 3 + 1) / 2 to size.h
+fun BoxScope.FolderTileContent(children: List<StartItem.App>, size: TileSize, iconLoader: IconLoader, ink: Color = OnTile, labelHeight: Dp = 0.dp) {
+    if (size.w >= 2 && size.h >= 2) {
+        val (columns, rows) = folderGrid(size, children.size)
+        val gap = 4.dp
+        BoxWithConstraints(
+            Modifier.fillMaxSize().padding(start = 4.dp, top = 4.dp, end = 4.dp, bottom = max(4.dp, labelHeight)),
+            contentAlignment = Alignment.Center,
+        ) {
+            // Seules les lignes remplies comptent : les miniatures prennent la hauteur laissée libre.
+            val filled = ((children.size + columns - 1) / columns).coerceIn(1, rows)
+            val cell = min((maxWidth - gap * (columns - 1)) / columns, (maxHeight - gap * (filled - 1)) / filled)
+            FolderMinis(children, columns, filled, gap, Modifier.width(cell * columns + gap * (columns - 1)), iconLoader, ink)
+        }
+        return
     }
-    val gap = if (size.compact) 2.dp else 4.dp
+    if (!size.compact) {
+        // Une seule ligne : une miniature par case de la grille, centrée dans sa case.
+        val columns = folderRowColumns(size.w, children.size)
+        Row(Modifier.fillMaxSize().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (i in 0 until columns) {
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    FolderMini(children.getOrNull(i), Modifier.aspectRatio(1f), iconLoader, ink)
+                }
+            }
+        }
+        return
+    }
+    // Une tuile d'une case de large n'a pas de nom, ses miniatures descendent jusqu'en bas (2 par case).
+    val modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().padding(4.dp)
+    FolderMinis(children, 2, 2 * size.h, 2.dp, modifier, iconLoader, ink)
+}
+
+@Composable
+private fun FolderMinis(children: List<StartItem.App>, columns: Int, rows: Int, gap: Dp, modifier: Modifier, iconLoader: IconLoader, ink: Color) {
     Column(
-        Modifier.align(Alignment.TopStart).fillMaxWidth().padding(if (size.compact) 4.dp else 8.dp),
+        modifier,
         verticalArrangement = Arrangement.spacedBy(gap),
     ) {
         for (r in 0 until rows) {
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                 for (c in 0 until columns) {
-                    val child = children.getOrNull(r * columns + c)
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .aspectRatio(1f)
-                            .background(if (child != null) Color.Black.copy(alpha = 0.22f) else Color.Transparent),
-                    ) {
-                        if (child != null) {
-                            rememberTileIcon(child.app, iconLoader)?.let {
-                                Image(it.bitmap, null, Modifier.align(Alignment.Center).fillMaxSize(if (it.glyph) 0.75f else 0.6f), colorFilter = it.tintedWith(ink))
-                            }
-                        }
-                    }
+                    FolderMini(children.getOrNull(r * columns + c), Modifier.weight(1f).aspectRatio(1f), iconLoader, ink)
                 }
+            }
+        }
+    }
+}
+
+/** Une miniature de dossier ; [child] absent, la place reste vide. */
+@Composable
+private fun FolderMini(child: StartItem.App?, modifier: Modifier, iconLoader: IconLoader, ink: Color) {
+    Box(modifier.background(if (child != null) Color.Black.copy(alpha = 0.22f) else Color.Transparent)) {
+        if (child != null) {
+            rememberTileIcon(child.app, iconLoader)?.let {
+                Image(it.bitmap, null, Modifier.align(Alignment.Center).fillMaxSize(if (it.glyph) 0.75f else 0.6f), colorFilter = it.tintedWith(ink))
             }
         }
     }

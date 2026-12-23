@@ -95,6 +95,8 @@
     <string name="gradient_vertical">de haut en bas</string>
     <string name="gradient_horizontal">de gauche à droite</string>
     <string name="gradient_clouds">nuées</string>
+    <string name="gradient_wave">vague</string>
+    <string name="gradient_preview">aperçu du dégradé</string>
     <string name="gradient_shuffle">autre disposition</string>
     <string name="toggle_on">Activé</string>
     <string name="toggle_off">Désactivé</string>
@@ -103,7 +105,8 @@
 
     <!-- Réglages : vignettes -->
     <string name="section_icon_style">style des icônes</string>
-    <string name="icon_style_glyph">pictogramme (blanc, si l\'appli en fournit un)</string>
+    <string name="icon_style_glyph">pictogramme</string>
+    <string name="icon_style_glyph_detail">Pictogramme : icône blanche, si l\'appli en fournit une.</string>
     <string name="icon_style_color">en couleur</string>
     <string name="section_icon_pack">pack d\'icônes</string>
     <string name="icon_pack_none">aucun</string>
@@ -140,4 +143,5 @@
     <string name="toast_cant_open_info">Impossible d\'ouvrir les infos de l\'appli</string>
     <string name="toast_cant_uninstall">Impossible de désinstaller %s</string>
     <string name="toast_shortcut_gone">Ce raccourci n\'est plus disponible</string>
+    <string name="all_apps">Toutes les applis</string>
 </resources>

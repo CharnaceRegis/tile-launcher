@@ -29,6 +29,21 @@ class GradientTest {
     }
 
     @Test
+    fun waveShapeIsStablePerSeed() {
+        assertEquals(waveShape(7), waveShape(7))
+        assertNotEquals(waveShape(7), waveShape(8))
+    }
+
+    @Test
+    fun waveOscillatesAroundTheMiddle() {
+        repeat(50) { seed ->
+            val edges = (0..100).map { waveEdge(waveShape(seed), it / 100f) }
+            assertTrue(edges.all { it in 0.34f..0.66f })
+            assertTrue(edges.max() - edges.min() > 0.06f)
+        }
+    }
+
+    @Test
     fun cloudsUseBothColorsAndStayOnScreen() {
         repeat(50) { seed ->
             val clouds = cloudLayout(seed)

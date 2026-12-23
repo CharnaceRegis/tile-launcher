@@ -49,6 +49,7 @@ class LayoutStore(context: Context) {
                             if (t.placed) put("col", t.col).put("row", t.row)
                             t.title?.let { put("title", it) }
                             t.color?.let { put("color", it) }
+                            if (t.grown) put("grown", true)
                             t.widgetId?.let { put("widget", it) }
                             t.shortcut?.let { put("scPkg", it.packageName).put("scId", it.id).put("scUser", it.userSerial) }
                         }
@@ -85,6 +86,7 @@ class LayoutStore(context: Context) {
                 row = o.optInt("row", -1),
                 // Toujours opaque : un fichier importé ne doit pas pouvoir rendre une tuile invisible.
                 color = if (o.has("color")) o.getInt("color") or OPAQUE else null,
+                grown = o.optBoolean("grown"),
             )
         }
     }
