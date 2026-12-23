@@ -218,13 +218,13 @@ fun StartScreen(
 
     // Haut de la bande du dock, qui ne défile pas : le geste vers le bas y ouvre la liste même grille défilée.
     val dockTop = remember { floatArrayOf(Float.MAX_VALUE) }
+    fun idle() = controller.editingId == null && controller.dragId == null && controller.openFolderId == null
     BoxWithConstraints(
-        Modifier.fillMaxSize().pullDown(
-            ready = { at ->
-                (scrollState.value == 0 || at.y >= dockTop[0]) && controller.editingId == null &&
-                    controller.dragId == null && controller.openFolderId == null
-            },
-            onPullDown = actions::openAppList,
+        Modifier.fillMaxSize().listSwipe(
+            down = { at -> (scrollState.value == 0 || at.y >= dockTop[0]) && idle() },
+            // Vers le haut, depuis le dock seulement : ailleurs le geste fait défiler les tuiles.
+            up = { at -> at.y >= dockTop[0] && idle() },
+            onSwipe = actions::openAppList,
         ),
     ) {
         val widthPx = constraints.maxWidth.toFloat()

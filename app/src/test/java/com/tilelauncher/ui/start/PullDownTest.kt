@@ -23,6 +23,13 @@ class PullDownTest {
     }
 
     @Test
+    fun upwardSwipeCountsOnlyWhereAllowed() {
+        assertTrue(isListSwipe(dx = 0f, dy = -100f, threshold = 80f, down = false, up = true))
+        assertFalse(isListSwipe(dx = 0f, dy = -100f, threshold = 80f, down = true, up = false))
+        assertFalse(isListSwipe(dx = 0f, dy = 100f, threshold = 80f, down = false, up = true))
+    }
+
+    @Test
     fun diagonalSwipeIsLeftToThePager() {
         assertFalse(isPullDown(dx = -90f, dy = 120f, threshold = 80f, eligible = true))
     }
