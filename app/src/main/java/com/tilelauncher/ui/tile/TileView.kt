@@ -464,12 +464,12 @@ fun BoxScope.FolderTileContent(children: List<StartItem.App>, size: TileSize, ic
         val (columns, rows) = folderGrid(size, children.size)
         val gap = 4.dp
         BoxWithConstraints(
-            Modifier.fillMaxSize().padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = max(8.dp, labelHeight)),
+            Modifier.fillMaxSize().padding(start = 4.dp, top = 4.dp, end = 4.dp, bottom = max(4.dp, labelHeight)),
             contentAlignment = Alignment.Center,
         ) {
-            val cell = min((maxWidth - gap * (columns - 1)) / columns, (maxHeight - gap * (rows - 1)) / rows)
-            // La taille vient de la grille entière, mais les lignes vides ne sont pas dessinées : le reste se centre.
-            val filled = ((children.size + columns - 1) / columns).coerceAtMost(rows)
+            // Seules les lignes remplies comptent : les miniatures prennent la hauteur laissée libre.
+            val filled = ((children.size + columns - 1) / columns).coerceIn(1, rows)
+            val cell = min((maxWidth - gap * (columns - 1)) / columns, (maxHeight - gap * (filled - 1)) / filled)
             FolderMinis(children, columns, filled, gap, Modifier.width(cell * columns + gap * (columns - 1)), iconLoader, ink)
         }
         return
