@@ -169,46 +169,60 @@ fun AppListScreen(
                 Spacer(Modifier.width(12.dp))
                 SettingsButton(onOpenSettings)
             }
-            LazyColumn(
-                state = listState,
+            FastScrollBox(
+                listState = listState,
+                // Pas d'en-têtes pendant une recherche : pas d'ascenseur non plus.
+                count = if (searching) 0 else rows.size,
+                letterAt = { i ->
+                    when (val row = rows.getOrNull(i)) {
+                        is ListRow.Header -> row.letter
+                        is ListRow.App -> groupLetter(row.app.label)
+                        null -> '#'
+                    }
+                },
                 modifier = Modifier.fillMaxSize(),
             ) {
-                items(rows, key = { it.key }) { row ->
-                    val turn = if (turnstile.isIdle) null else turnstile.transform(row.key)
-                    Box(
-                        Modifier.graphicsLayer {
-                            if (turn != null) {
-                                rotationY = turn.rotationY
-                                alpha = turn.alpha
-                                transformOrigin = TransformOrigin(turn.pivotFractionX, 0.5f)
-                                cameraDistance = 12 * density
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    items(rows, key = { it.key }) { row ->
+                        val turn = if (turnstile.isIdle) null else turnstile.transform(row.key)
+                        Box(
+                            Modifier.graphicsLayer {
+                                if (turn != null) {
+                                    rotationY = turn.rotationY
+                                    alpha = turn.alpha
+                                    transformOrigin = TransformOrigin(turn.pivotFractionX, 0.5f)
+                                    cameraDistance = 12 * density
+                                }
+                            },
+                        ) {
+                            when (row) {
+                                is ListRow.Header -> LetterTile(
+                                    letter = row.letter,
+                                    backdrop = backdrop,
+                                    onClick = { jumpOpen = true },
+                                    modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
+                                )
+                                is ListRow.App -> AppRow(
+                                    app = row.app,
+                                    backdrop = backdrop,
+                                    isPinned = row.app.key in pinned,
+                                    isDocked = row.app.key in docked,
+                                    iconLoader = iconLoader,
+                                    onLaunch = onLaunch,
+                                    onPin = onPin,
+                                    onPinToDock = onPinToDock,
+                                    onAppInfo = onAppInfo,
+                                    onUninstall = onUninstall,
+                                    shortcutMenu = shortcutMenu,
+                                )
                             }
-                        },
-                    ) {
-                        when (row) {
-                            is ListRow.Header -> LetterTile(
-                                letter = row.letter,
-                                backdrop = backdrop,
-                                onClick = { jumpOpen = true },
-                                modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
-                            )
-                            is ListRow.App -> AppRow(
-                                app = row.app,
-                                backdrop = backdrop,
-                                isPinned = row.app.key in pinned,
-                                isDocked = row.app.key in docked,
-                                iconLoader = iconLoader,
-                                onLaunch = onLaunch,
-                                onPin = onPin,
-                                onPinToDock = onPinToDock,
-                                onAppInfo = onAppInfo,
-                                onUninstall = onUninstall,
-                                shortcutMenu = shortcutMenu,
-                            )
                         }
                     }
+                    item { Spacer(Modifier.padding(bottom = 24.dp).windowInsetsBottomHeight(WindowInsets.navigationBars)) }
                 }
-                item { Spacer(Modifier.padding(bottom = 24.dp).windowInsetsBottomHeight(WindowInsets.navigationBars)) }
             }
         }
 
