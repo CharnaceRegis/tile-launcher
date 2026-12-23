@@ -23,7 +23,7 @@ class DockOpsTest {
 
     @Test
     fun pinOnFullDockIsRefused() {
-        assertNull(DockOps.pin(dock("a", "b", "c", "d", "e", "f"), "g"))
+        assertNull(DockOps.pin(dock("a", "b", "c", "d", "e"), "f"))
     }
 
     @Test
@@ -69,7 +69,7 @@ class DockOpsTest {
 
     @Test
     fun encodeThenDecodeRoundTrips() {
-        val d = dock("a", null, "b", null, null, "c")
+        val d = dock("a", null, "b", null, "c")
         assertEquals(d, DockOps.decode(JSONArray(DockOps.encode(d, write).toString()), read))
     }
 
@@ -80,9 +80,15 @@ class DockOpsTest {
     }
 
     @Test
-    fun decodeKeepsSixSlots() {
+    fun decodeKeepsFiveSlots() {
         val array = JSONArray((1..9).map { JSONObject().put("v", "a$it") })
-        assertEquals((1..6).map { "a$it" }, DockOps.decode(array, read))
+        assertEquals((1..5).map { "a$it" }, DockOps.decode(array, read))
         assertEquals(dock(), DockOps.decode(JSONArray(), read))
+    }
+
+    @Test
+    fun decodeMovesSixthAppIntoFreeSlot() {
+        val array = JSONArray("""[{"v": "a"}, null, {"v": "c"}, null, null, {"v": "f"}]""")
+        assertEquals(dock("a", "f", "c"), DockOps.decode(array, read))
     }
 }

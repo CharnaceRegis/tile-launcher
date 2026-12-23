@@ -47,7 +47,7 @@ import com.tilelauncher.ui.tile.TileTransform
 import com.tilelauncher.ui.tile.rememberTileIcon
 import kotlin.math.roundToInt
 
-/** 6 cases d'applis et la flèche : 7 cases égales. */
+/** Les cases d'applis et la flèche, toutes égales. */
 const val DOCK_CELLS = DockOps.SLOTS + 1
 
 /**

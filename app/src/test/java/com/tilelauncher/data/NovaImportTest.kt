@@ -148,7 +148,7 @@ class NovaImportTest {
             """{"placement": {"kind": "dock", "column": 3}, "content": {"kind": "folder", "apps": []}}""",
         )
         assertEquals(
-            listOf("com.example.a/.Main", null, "com.example.c/.Main", null, null, null),
+            listOf("com.example.a/.Main", null, "com.example.c/.Main", null, null),
             NovaImport.parseDock(layout(items.joinToString(","))),
         )
     }

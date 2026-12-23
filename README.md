@@ -14,7 +14,7 @@ An Android home screen inspired by the Windows Phone 8.1 Start screen. See [docs
 2. **Lighter icons.** White icons take less memory, and the cache is bounded.
 3. **Moving from Nova.** A Nova Launcher backup can be imported, whole or dock only.
 4. **French.** The interface speaks English and French, and the screen is locked to portrait.
-5. **A dock.** Six apps stay at the bottom while the tiles scroll behind them.
+5. **A dock.** Five apps stay at the bottom while the tiles scroll behind them.
 6. **Personal touches.** One color per tile, your own icon for an app.
 7. **Backdrop.** A two-color gradient or clouds, as an alternative to the background picture, shown through the tiles and the app list. An animated plasma was considered and dropped.
 
@@ -31,7 +31,7 @@ One animation came back along the way: the tile you launch, and only that one, t
 - Portrait only, in English or French.
 
 **Dock**
-- Six app slots and the all-apps arrow, fixed at the bottom. Tiles scroll behind it, blurred (Android 12+).
+- Five app slots and the all-apps arrow, fixed at the bottom. Tiles scroll behind it, blurred (Android 12+).
 - Long-press an app in the list to pin it to the dock. Long-press a dock app to unpin it, or drag it to another slot.
 - Hidden while a folder is open, a tile menu is shown, or in edit mode.
 
