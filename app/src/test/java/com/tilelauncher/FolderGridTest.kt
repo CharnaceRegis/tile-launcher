@@ -22,6 +22,8 @@ class FolderGridTest {
         assertEquals(4 to 2, folderGrid(TileSize.WIDE, 8))
         assertEquals(6 to 3, folderGrid(TileSize.WIDE, 9))
         assertEquals(3 to 2, folderGrid(TileSize.W3H2, 6))
+        assertEquals(2 to 3, folderGrid(TileSize.W2H3, 6))
+        assertEquals(4 to 6, folderGrid(TileSize.W2H3, 13))
     }
 
     @Test

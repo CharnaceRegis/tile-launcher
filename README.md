@@ -10,7 +10,7 @@ An Android home screen inspired by the Windows Phone 8.1 Start screen. See [docs
 
 **Where this version went.** The goal became a launcher that is fluid, fast and easy to use, so it grew in another direction (December 2026):
 
-1. **Static tiles.** Live tiles, notification access and animations were removed. Tiles are placed freely on a 6-column grid, in 12 sizes, and grouped into folders.
+1. **Static tiles.** Live tiles, notification access and animations were removed. Tiles are placed freely on a 6-column grid, in 18 sizes, and grouped into folders.
 2. **Lighter icons.** White icons take less memory, and the cache is bounded.
 3. **Moving from Nova.** A Nova Launcher backup can be imported, whole or dock only.
 4. **French.** The interface speaks English and French, and the screen is locked to portrait.
@@ -91,5 +91,5 @@ To switch back to the stock launcher, go to Settings → Apps → Default apps �
 
 - App window close and Recents animations belong to the system (One UI Home / Pixel Launcher own gestures and Recents). Third-party launchers can't animate them.
 - Layout is stored as JSON in the app's files directory, covered by Android Auto Backup. Settings use SharedPreferences.
-- App, folder and shortcut tiles take any size from 1 to 6 cells wide and 1 or 2 high. Widget tiles keep medium, wide and 4×4.
+- App, folder and shortcut tiles take any size from 1 to 6 cells wide and 1 to 3 high. Widget tiles keep medium, wide and 4×4.
 - Selawik is Microsoft's open-source font under the SIL OFL ([SELAWIK_LICENSE.txt](SELAWIK_LICENSE.txt)). No Segoe or other Microsoft assets are bundled.
