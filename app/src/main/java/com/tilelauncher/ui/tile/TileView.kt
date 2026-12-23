@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -72,6 +73,7 @@ import com.tilelauncher.data.LauncherSettings
 import com.tilelauncher.data.StartItem
 import com.tilelauncher.data.TileSize
 import com.tilelauncher.data.folderGrid
+import com.tilelauncher.data.folderRowColumns
 import com.tilelauncher.ui.theme.ImageTextShadow
 import com.tilelauncher.ui.theme.OnTile
 import com.tilelauncher.ui.theme.SemiLight
@@ -378,12 +380,21 @@ fun BoxScope.FolderTileContent(children: List<StartItem.App>, size: TileSize, ic
         }
         return
     }
-    // Petits dossiers : grille fixe. Une tuile d'une case de large n'a pas de nom, ses miniatures
-    // descendent jusqu'en bas (2 par case).
-    val (columns, rows) = if (size.compact) 2 to 2 * size.h else (size.w * 3 + 1) / 2 to size.h
-    val gap = if (size.compact) 2.dp else 4.dp
-    val modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().padding(if (size.compact) 4.dp else 8.dp)
-    FolderMinis(children, columns, rows, gap, modifier, iconLoader, ink)
+    if (!size.compact) {
+        // Une seule ligne : une miniature par case de la grille, centrée dans sa case.
+        val columns = folderRowColumns(size.w, children.size)
+        Row(Modifier.fillMaxSize().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (i in 0 until columns) {
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    FolderMini(children.getOrNull(i), Modifier.aspectRatio(1f), iconLoader, ink)
+                }
+            }
+        }
+        return
+    }
+    // Une tuile d'une case de large n'a pas de nom, ses miniatures descendent jusqu'en bas (2 par case).
+    val modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().padding(4.dp)
+    FolderMinis(children, 2, 2 * size.h, 2.dp, modifier, iconLoader, ink)
 }
 
 @Composable
@@ -395,20 +406,20 @@ private fun FolderMinis(children: List<StartItem.App>, columns: Int, rows: Int, 
         for (r in 0 until rows) {
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                 for (c in 0 until columns) {
-                    val child = children.getOrNull(r * columns + c)
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .aspectRatio(1f)
-                            .background(if (child != null) Color.Black.copy(alpha = 0.22f) else Color.Transparent),
-                    ) {
-                        if (child != null) {
-                            rememberTileIcon(child.app, iconLoader)?.let {
-                                Image(it.bitmap, null, Modifier.align(Alignment.Center).fillMaxSize(if (it.glyph) 0.75f else 0.6f), colorFilter = it.tintedWith(ink))
-                            }
-                        }
-                    }
+                    FolderMini(children.getOrNull(r * columns + c), Modifier.weight(1f).aspectRatio(1f), iconLoader, ink)
                 }
+            }
+        }
+    }
+}
+
+/** Une miniature de dossier ; [child] absent, la place reste vide. */
+@Composable
+private fun FolderMini(child: StartItem.App?, modifier: Modifier, iconLoader: IconLoader, ink: Color) {
+    Box(modifier.background(if (child != null) Color.Black.copy(alpha = 0.22f) else Color.Transparent)) {
+        if (child != null) {
+            rememberTileIcon(child.app, iconLoader)?.let {
+                Image(it.bitmap, null, Modifier.align(Alignment.Center).fillMaxSize(if (it.glyph) 0.75f else 0.6f), colorFilter = it.tintedWith(ink))
             }
         }
     }

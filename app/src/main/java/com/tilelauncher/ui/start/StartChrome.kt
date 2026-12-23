@@ -137,8 +137,8 @@ private fun DrawScope.drawDiagonalArrow(ink: Color, stroke: Float) {
 @Composable
 fun SizePicker(expanded: Boolean, current: TileSize, sizes: List<TileSize>, onPick: (TileSize) -> Unit, onDismiss: () -> Unit) {
     val metro = LocalMetro.current
-    val pitch = 10.dp
-    val dot = 6.dp
+    val pitch = 6.dp
+    val dot = 4.dp
     // Même largeur pour chaque choix : les dessins de même largeur tombent l'un sous l'autre.
     val slot = maxOf(48.dp, pitch * sizes.maxOf { it.w } + 16.dp)
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RectangleShape, containerColor = metro.chrome) {

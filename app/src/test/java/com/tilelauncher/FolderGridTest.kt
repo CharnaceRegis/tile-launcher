@@ -2,6 +2,7 @@ package com.tilelauncher
 
 import com.tilelauncher.data.TileSize
 import com.tilelauncher.data.folderGrid
+import com.tilelauncher.data.folderRowColumns
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -21,5 +22,17 @@ class FolderGridTest {
         assertEquals(4 to 2, folderGrid(TileSize.WIDE, 8))
         assertEquals(6 to 3, folderGrid(TileSize.WIDE, 9))
         assertEquals(3 to 2, folderGrid(TileSize.W3H2, 6))
+    }
+
+    @Test
+    fun oneRowFolderGivesOneCellPerAppThenShrinks() {
+        assertEquals(4, folderRowColumns(4, 1))
+        assertEquals(4, folderRowColumns(4, 4))
+        assertEquals(5, folderRowColumns(4, 5))
+        assertEquals(6, folderRowColumns(4, 20))
+        assertEquals(2, folderRowColumns(2, 2))
+        assertEquals(3, folderRowColumns(2, 9))
+        assertEquals(6, folderRowColumns(6, 2))
+        assertEquals(9, folderRowColumns(6, 20))
     }
 }
