@@ -201,7 +201,6 @@ fun AppListScreen(
                             when (row) {
                                 is ListRow.Header -> LetterTile(
                                     letter = row.letter,
-                                    backdrop = backdrop,
                                     onClick = { jumpOpen = true },
                                     modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
                                 )
@@ -286,21 +285,15 @@ private fun SearchBox(query: String, onQueryChange: (String) -> Unit, onGo: () -
 }
 
 @Composable
-private fun LetterTile(letter: Char, backdrop: Backdrop?, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val metro = LocalMetro.current
-    Box(
-        modifier
-            .size(LetterTileSize)
-            .backdropSquare(metro.accent, backdrop)
-            .clickable(onClick = onClick),
-    ) {
+private fun LetterTile(letter: Char, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    // Pas de carré : la lettre se pose sur le fond de la liste, centrée dans la colonne des icônes.
+    Box(modifier.size(LetterTileSize).clickable(onClick = onClick)) {
         Text(
             text = letter.toString(),
-            color = squareInk(metro.accent, backdrop),
-            style = LocalTextStyle.current.copy(shadow = inkShadow(backdrop)),
+            color = LocalMetro.current.foreground,
             fontSize = 30.sp,
             fontWeight = FontWeight.Light,
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 5.dp, bottom = 0.dp),
+            modifier = Modifier.align(Alignment.Center),
         )
     }
 }
