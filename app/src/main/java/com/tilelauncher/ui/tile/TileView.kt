@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.min
 import com.tilelauncher.data.AppEntry
 import com.tilelauncher.data.GradientStyle
 import com.tilelauncher.data.IconLoader
+import kotlinx.coroutines.delay
 import com.tilelauncher.data.LauncherSettings
 import com.tilelauncher.data.StartItem
 import com.tilelauncher.data.TileSize
@@ -303,10 +304,19 @@ private fun paintClouds(from: Color, to: Color, screen: Size, clouds: List<Cloud
 
 // --- Tile contents ---
 
+private const val RETRY_ICON_MS = 5_000L
+
 @Composable
 fun rememberTileIcon(app: AppEntry, iconLoader: IconLoader): IconLoader.TileIcon? {
     val version by iconLoader.version.collectAsState()
-    val icon by produceState(iconLoader.cached(app), app.key, version) { value = iconLoader.load(app) }
+    val icon by produceState(iconLoader.cached(app), app.key, version) {
+        value = iconLoader.load(app)
+        // Lecture ratée : un second essai, le temps que le téléphone finisse par exemple de démarrer.
+        if (value?.missing == true) {
+            delay(RETRY_ICON_MS)
+            value = iconLoader.load(app)
+        }
+    }
     return icon
 }
 
