@@ -120,9 +120,6 @@
     <string name="backup_hint">Save your tiles, folders and theme to a file, or restore them from one. Your layout is also included in Android\'s automatic backup.</string>
     <string name="export">export</string>
     <string name="import_backup">import</string>
-    <string name="nova_hint">Import your home screen from Nova Launcher. Import replaces your tiles; dock only keeps them.</string>
-    <string name="import_nova">import from nova</string>
-    <string name="import_nova_dock">dock only</string>
 
     <!-- Messages -->
     <string name="toast_bad_picture">Couldn\'t use that picture</string>
@@ -130,17 +127,7 @@
     <string name="toast_export_failed">Export failed</string>
     <string name="toast_not_backup">That file isn\'t a Tile Launcher backup</string>
     <string name="toast_imported">Layout imported</string>
-    <string name="toast_not_nova">That file isn\'t a Nova backup</string>
-    <string name="toast_nova_no_dock">No installed app in that Nova dock</string>
-    <plurals name="toast_nova_dock_imported">
-        <item quantity="one">Imported %d app to the dock</item>
-        <item quantity="other">Imported %d apps to the dock</item>
-    </plurals>
     <string name="toast_dock_full">The dock is full</string>
-    <plurals name="toast_nova_imported">
-        <item quantity="one">Imported %d app from Nova</item>
-        <item quantity="other">Imported %d apps from Nova</item>
-    </plurals>
     <string name="toast_cant_open">Couldn\'t open %s</string>
     <string name="toast_cant_open_info">Couldn\'t open app info</string>
     <string name="toast_cant_uninstall">Couldn\'t uninstall %s</string>

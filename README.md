@@ -12,9 +12,8 @@ An Android home screen inspired by the Windows Phone 8.1 Start screen. See [docs
 
 1. **Static tiles.** Live tiles, notification access and animations were removed. Tiles are placed freely on a 6-column grid, in 18 sizes, and grouped into folders.
 2. **Lighter icons.** White icons take less memory, and the cache is bounded.
-3. **Moving from Nova.** A Nova Launcher backup can be imported, whole or dock only.
-4. **French.** The interface speaks English and French, and the screen is locked to portrait.
-5. **A dock.** Five apps stay at the bottom while the tiles scroll behind them.
+3. **French.** The interface speaks English and French, and the screen is locked to portrait.
+4. **A dock.** Five apps stay at the bottom while the tiles scroll behind them.
 6. **Personal touches.** One color per tile, your own icon for an app.
 7. **Backdrop.** A two-color gradient or clouds, as an alternative to the background picture, shown through the tiles and the app list. An animated plasma was considered and dropped.
 
@@ -58,7 +57,6 @@ One animation came back along the way: the tile you launch, and only that one, t
   - Icon style: glyph or full color.
   - ADW/Nova-format icon packs.
   - Layout export and import.
-  - Import from Nova Launcher: the whole home screen (replaces your tiles), or the dock only.
 - First-run welcome screen: set as home.
 
 ## Build and run
@@ -83,7 +81,6 @@ To switch back to the stock launcher, go to Settings → Apps → Default apps �
 | Tile rendering, backdrop | `ui/tile/TileView.kt` |
 | Icons and icon packs | `data/IconLoader.kt`, `data/IconPack.kt` |
 | Dock | `data/DockOps.kt` (unit-tested), `data/DockStore.kt`, `ui/start/Dock.kt` |
-| Nova import | `data/NovaImport.kt` (unit-tested) |
 | Widgets | `widgets/Widgets.kt`, binding flow in `MainActivity.kt` |
 | Settings, welcome | `ui/settings/` |
 

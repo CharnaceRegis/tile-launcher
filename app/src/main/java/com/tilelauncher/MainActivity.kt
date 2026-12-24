@@ -260,12 +260,6 @@ private fun LauncherRoot(
         val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let(viewModel::importLayout)
         }
-        val importNova = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            uri?.let(viewModel::importNova)
-        }
-        val importNovaDock = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            uri?.let { viewModel.importNova(it, dockOnly = true) }
-        }
         val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
 
         val view = LocalView.current
@@ -465,8 +459,6 @@ private fun LauncherRoot(
                     onClearBackground = viewModel::clearBackground,
                     onExport = { exportFile.launch("tile-launcher-layout.json") },
                     onImport = { importFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
-                    onImportNova = { importNova.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
-                    onImportNovaDock = { importNovaDock.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                 )
             }
 

@@ -10,11 +10,8 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Rect
 import android.os.Bundle
-import android.content.ComponentName
 import android.net.Uri
 import android.os.Build
-import android.os.Process
-import android.os.UserManager
 import android.widget.Toast
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -35,8 +32,6 @@ import com.tilelauncher.data.IconPackInfo
 import com.tilelauncher.data.LauncherSettings
 import com.tilelauncher.data.LayoutOps
 import com.tilelauncher.data.LayoutStore
-import com.tilelauncher.data.NovaImport
-import com.tilelauncher.data.NovaItem
 import com.tilelauncher.data.SettingsRepository
 import com.tilelauncher.data.StartItem
 import com.tilelauncher.data.Tile
@@ -402,70 +397,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             toast(app.getString(R.string.toast_imported))
         }
     }
-
-    /**
-     * Remplace l'accueil et le dock par ceux de l'export Nova choisi. Le thème ne bouge pas.
-     * [dockOnly] : seul le dock est repris, les tuiles restent ; sans appli de dock installée, rien ne change.
-     */
-    fun importNova(uri: Uri, dockOnly: Boolean = false) {
-        viewModelScope.launch {
-            val installed = apps.value.mapTo(HashSet()) { it.key }
-            val serial = app.getSystemService(UserManager::class.java).getSerialNumberForUser(Process.myUserHandle())
-            val parsed = withContext(Dispatchers.IO) {
-                runCatching {
-                    val json = app.contentResolver.openInputStream(uri)!!.use { readBackup(it) }
-                    (if (dockOnly) emptyList() else NovaImport.parse(json)) to NovaImport.parseDock(json)
-                }.getOrNull()
-            }
-            if (dockOnly) {
-                val dock = parsed?.second?.map { c -> c?.let { novaKey(it, serial, installed) } }
-                val count = dock?.count { it != null } ?: 0
-                if (count == 0) return@launch toast(app.getString(R.string.toast_nova_no_dock))
-                setDock(dock!!)
-                return@launch toast(app.resources.getQuantityString(R.plurals.toast_nova_dock_imported, count, count))
-            }
-            val imported = parsed?.let { novaTiles(it.first, serial, installed) }?.takeIf { it.isNotEmpty() }
-            if (imported == null) {
-                toast(app.getString(R.string.toast_not_nova))
-                return@launch
-            }
-            tiles.value.orEmpty().mapNotNull { it.widgetId }.forEach { widgetHost.deleteAppWidgetId(it) }
-            layout.set(imported)
-            setDock(parsed.second.map { c -> c?.let { novaKey(it, serial, installed) } })
-            val count = imported.count { it.kind == TileKind.APP }
-            toast(app.resources.getQuantityString(R.plurals.toast_nova_imported, count, count))
-        }
-    }
-
-    /**
-     * Seules les applis installées dans le profil principal deviennent des tuiles, en MEDIUM : une 2x2
-     * ne tient pas aux positions d'une grille Nova de 6 colonnes, on garde donc l'ordre de lecture.
-     * Sans position, `repair` range tout dans l'ordre de la liste ; il retire aussi les dossiers vides
-     * et réduit à une tuile simple, à sa place, un dossier d'une seule appli.
-     */
-    private fun novaTiles(items: List<NovaItem>, serial: Long, installed: Set<AppKey>): List<Tile> {
-        fun key(a: NovaItem.App) = novaKey(a.component, serial, installed)
-        val out = ArrayList<Tile>()
-        var nextId = 1L
-        for (item in items) {
-            when (item) {
-                is NovaItem.App -> key(item)?.let {
-                    out += Tile(id = nextId++, size = TileSize.MEDIUM, app = it)
-                }
-                is NovaItem.Folder -> {
-                    val folderId = nextId++
-                    out += Tile(id = folderId, kind = TileKind.FOLDER, size = TileSize.MEDIUM, title = item.title)
-                    item.apps.mapNotNull(::key).forEach { out += Tile(id = nextId++, size = TileSize.SMALL, app = it, parentId = folderId) }
-                }
-            }
-        }
-        // Un dossier coupé de ses enfants par la limite est vide : repair le retire.
-        return LayoutOps.repair(out.take(LayoutOps.MAX_TILES))
-    }
-
-    /** Sur Android, un composant JSON null arrive en "null" : unflattenFromString le rejette. */
-    private fun novaKey(component: String, serial: Long, installed: Set<AppKey>): AppKey? =
-        ComponentName.unflattenFromString(component)?.let { AppKey(it, serial) }?.takeIf { it in installed }
 
     /** Le fichier vient du sélecteur : sa taille est bornée avant de le charger en mémoire. */
     private fun readBackup(input: InputStream): String {
