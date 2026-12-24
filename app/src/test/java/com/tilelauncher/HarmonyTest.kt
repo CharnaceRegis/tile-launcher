@@ -51,6 +51,14 @@ class HarmonyTest {
     }
 
     @Test
+    fun aNewSeedDrawsAnotherColorInTheSameSlot() {
+        val now = LocalDateTime.of(2026, 1, 1, 9, 0)
+        val drawn = (0..3).map { random.copy(gradientSeed = it).withDailyColors(now).gradientFrom }
+        assertTrue(drawn.zipWithNext().count { (a, b) -> a == b } <= 1)
+        assertTrue(drawn.toSet().size >= 3)
+    }
+
+    @Test
     fun randomColorsComeInMatchingPairs() {
         val shown = random.withDailyColors(LocalDateTime.of(2026, 1, 1, 9, 0))
         assertEquals(suggestedPartner(shown.gradientFrom), shown.gradientTo)

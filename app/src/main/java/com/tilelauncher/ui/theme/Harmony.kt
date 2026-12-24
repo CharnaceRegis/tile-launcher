@@ -43,7 +43,7 @@ fun suggestedPartner(argb: Int): Int? {
 
 /**
  * Les réglages tels qu'affichés à [now] : en mode aléatoire, la journée est découpée en tranches égales depuis minuit.
- * Le tirage se déduit du numéro de tranche : rien à enregistrer, ni alarme ni tâche de fond.
+ * Le tirage se déduit du numéro de tranche et de [LauncherSettings.gradientSeed] : ni alarme ni tâche de fond.
  */
 fun LauncherSettings.withDailyColors(now: LocalDateTime): LauncherSettings {
     val perDay = gradientRandomPerDay
@@ -51,6 +51,8 @@ fun LauncherSettings.withDailyColors(now: LocalDateTime): LauncherSettings {
     val slot = now.toLocalDate().toEpochDay() * perDay + now.toLocalTime().toSecondOfDay() * perDay / 86_400
     // Un paquet mélangé par série de tranches : pas deux fois la même couleur avant d'avoir épuisé la palette.
     val colors = Accents.all.map { it.second.toArgb() }
-    val from = colors.shuffled(Random(slot / colors.size))[(slot % colors.size).toInt()]
+    // La graine avance d'un cran dans le paquet : un nouveau tirage demandé change donc de couleur.
+    val draw = slot + gradientSeed
+    val from = colors.shuffled(Random(draw.floorDiv(colors.size)))[draw.mod(colors.size)]
     return copy(gradientFrom = from, gradientTo = suggestedPartner(from) ?: gradientTo)
 }

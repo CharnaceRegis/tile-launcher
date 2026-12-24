@@ -256,7 +256,7 @@ private fun StartPage(
         if (random) {
             Text(stringResource(R.string.gradient_per_day), color = LocalMetro.current.subtle, fontSize = 15.sp)
             Segmented(listOf(1, 2, 4, 8, 24), settings.gradientRandomPerDay, { it.toString() }) { n ->
-                onUpdate { it.copy(gradientRandomPerDay = n) }
+                onUpdate { it.copy(gradientRandomPerDay = n, gradientSeed = it.gradientSeed + 1) }
             }
         }
         if (!random) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
