@@ -95,8 +95,6 @@ fun SettingsScreen(
     onClearBackground: () -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit,
-    onImportNova: () -> Unit,
-    onImportNovaDock: () -> Unit,
 ) {
     val metro = LocalMetro.current
     val scope = rememberCoroutineScope()
@@ -137,7 +135,7 @@ fun SettingsScreen(
                     R.string.page_theme -> ThemePage(settings, onUpdate)
                     R.string.page_start -> StartPage(settings, onUpdate, resumeCount, onPickBackground, onClearBackground)
                     R.string.page_tiles -> TilesPage(settings, onUpdate, iconPacks)
-                    R.string.page_backup -> BackupPage(onExport, onImport, onImportNova, onImportNovaDock)
+                    R.string.page_backup -> BackupPage(onExport, onImport)
                 }
                 Spacer(Modifier.padding(bottom = 24.dp).windowInsetsBottomHeight(WindowInsets.navigationBars))
             }
@@ -256,7 +254,7 @@ private fun StartPage(
         if (random) {
             Text(stringResource(R.string.gradient_per_day), color = LocalMetro.current.subtle, fontSize = 15.sp)
             Segmented(listOf(1, 2, 4, 8, 24), settings.gradientRandomPerDay, { it.toString() }) { n ->
-                onUpdate { it.copy(gradientRandomPerDay = n) }
+                onUpdate { it.copy(gradientRandomPerDay = n, gradientSeed = it.gradientSeed + 1) }
             }
         }
         if (!random) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -361,8 +359,6 @@ private fun isDefaultHome(context: Context): Boolean {
 private fun BackupPage(
     onExport: () -> Unit,
     onImport: () -> Unit,
-    onImportNova: () -> Unit,
-    onImportNovaDock: () -> Unit,
 ) {
     Text(
         stringResource(R.string.backup_hint),
@@ -372,15 +368,6 @@ private fun BackupPage(
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         MetroButton(stringResource(R.string.export), onExport)
         MetroButton(stringResource(R.string.import_backup), onImport)
-    }
-    Text(
-        stringResource(R.string.nova_hint),
-        color = LocalMetro.current.subtle,
-        fontSize = 15.sp,
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        MetroButton(stringResource(R.string.import_nova), onImportNova)
-        MetroButton(stringResource(R.string.import_nova_dock), onImportNovaDock)
     }
 }
 

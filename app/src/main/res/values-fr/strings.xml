@@ -120,9 +120,6 @@
     <string name="backup_hint">Enregistrez vos vignettes, dossiers et thème dans un fichier, ou restaurez-les depuis un fichier. Votre disposition fait aussi partie de la sauvegarde automatique d\'Android.</string>
     <string name="export">exporter</string>
     <string name="import_backup">importer</string>
-    <string name="nova_hint">Importez votre écran d\'accueil depuis Nova Launcher. L\'import remplace vos vignettes, « dock seul » les garde.</string>
-    <string name="import_nova">importer depuis nova</string>
-    <string name="import_nova_dock">dock seul</string>
 
     <!-- Messages -->
     <string name="toast_bad_picture">Impossible d\'utiliser cette image</string>
@@ -130,19 +127,7 @@
     <string name="toast_export_failed">Échec de l\'export</string>
     <string name="toast_not_backup">Ce fichier n\'est pas une sauvegarde Tile Launcher</string>
     <string name="toast_imported">Disposition importée</string>
-    <string name="toast_not_nova">Ce fichier n\'est pas une sauvegarde Nova</string>
-    <string name="toast_nova_no_dock">Aucune appli installée dans ce dock Nova</string>
-    <plurals name="toast_nova_dock_imported">
-        <item quantity="one">%d appli importée dans le dock</item>
-        <item quantity="many">%d applis importées dans le dock</item>
-        <item quantity="other">%d applis importées dans le dock</item>
-    </plurals>
     <string name="toast_dock_full">Le dock est plein</string>
-    <plurals name="toast_nova_imported">
-        <item quantity="one">%d appli importée depuis Nova</item>
-        <item quantity="many">%d applis importées depuis Nova</item>
-        <item quantity="other">%d applis importées depuis Nova</item>
-    </plurals>
     <string name="toast_cant_open">Impossible d\'ouvrir %s</string>
     <string name="toast_cant_open_info">Impossible d\'ouvrir les infos de l\'appli</string>
     <string name="toast_cant_uninstall">Impossible de désinstaller %s</string>
