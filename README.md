@@ -90,3 +90,7 @@ To switch back to the stock launcher, go to Settings → Apps → Default apps �
 - Layout is stored as JSON in the app's files directory, covered by Android Auto Backup. Settings use SharedPreferences.
 - App, folder and shortcut tiles take any size from 1 to 6 cells wide and 1 to 3 high. Widget tiles keep medium, wide and 4×4.
 - Selawik is Microsoft's open-source font under the SIL OFL ([SELAWIK_LICENSE.txt](SELAWIK_LICENSE.txt)). No Segoe or other Microsoft assets are bundled.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The original code is by Sai Prakash Reddy Chandupatla, later changes by CRegis. The Selawik font is under the SIL OFL ([SELAWIK_LICENSE.txt](SELAWIK_LICENSE.txt)).
