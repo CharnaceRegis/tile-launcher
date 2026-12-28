@@ -38,6 +38,6 @@ Aucun finding reporté d'un audit précédent (premier audit du pilier secrets s
   - `.github/workflows/ci.yml` — build debug uniquement, aucune référence à `secrets.*` ou signing
 
 - **Skipped** :
-  - `~/.tile-launcher/signing.properties` — non lu sur consigne explicite (clé de signature réelle, hors dépôt, hors scope de cet audit read-only)
+  - le fichier de signature hors dépôt — non lu sur consigne explicite (clé de signature réelle, hors dépôt, hors scope de cet audit read-only)
   - Prefixes d'inlining client (`EXPO_PUBLIC_`, `NEXT_PUBLIC_`, `VITE_`) — non applicables, projet Android natif Kotlin/Compose sans bundler JS
   - Stockage runtime SecureStore/Keychain — non applicable : aucun secret runtime n'est stocké par l'app (pas d'authentification, pas d'API distante)
