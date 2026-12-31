@@ -1,5 +1,6 @@
 package com.tilelauncher.data
 
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 data class Placement(val col: Int, val row: Int, val w: Int, val h: Int)
@@ -62,11 +63,21 @@ object TilePlacement {
             a.col < b.col + b.size.w && b.col < a.col + a.size.w &&
             a.row < b.row + b.size.h && b.row < a.row + a.size.h
 
-    /** La case la plus proche d'une position en cases, la tuile tenant entière dans la grille. */
-    fun nearest(tile: Tile, col: Float, row: Float): Tile = tile.at(
-        col.roundToInt().coerceIn(0, GRID_COLUMNS - tile.size.w),
-        row.roundToInt().coerceIn(0, MAX_ROWS - tile.size.h),
-    )
+    /** Dépassement de la mi-case, en cases, avant de quitter la case visée : un doigt qui tremble ne la change pas. */
+    private const val STICKINESS = 0.15f
+
+    /**
+     * La case la plus proche d'une position en cases, la tuile tenant entière dans la grille.
+     * [previous], la case visée juste avant, est gardée tant que la position s'en éloigne peu.
+     */
+    fun nearest(tile: Tile, col: Float, row: Float, previous: Tile? = null): Tile {
+        fun cell(at: Float, before: Int?) =
+            if (before != null && abs(at - before) <= 0.5f + STICKINESS) before else at.roundToInt()
+        return tile.at(
+            cell(col, previous?.col).coerceIn(0, GRID_COLUMNS - tile.size.w),
+            cell(row, previous?.row).coerceIn(0, MAX_ROWS - tile.size.h),
+        )
+    }
 
     /** Pose la tuile [id] sur une case, ramenée dans la grille, puis descend les seules tuiles gênées, en cascade. */
     fun place(tiles: List<Tile>, id: Long, col: Int, row: Int, hidden: Set<Long> = emptySet()): List<Tile> {

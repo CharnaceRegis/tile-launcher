@@ -19,6 +19,13 @@ import kotlin.math.min
 /** Maintien au-dessus d'une tuile avant de pouvoir former un groupe : en dessous, lâcher la pousse. */
 const val GROUP_HOLD_MS = 3000L
 
+/** Arrêt du doigt avant que les tuiles s'écartent : sans lui, viser le milieu d'une tuile la ferait fuir en passant par son bord. */
+const val PART_DELAY_MS = 200L
+
+/** Part de la tuile visée, de chaque côté, qui écarte au lieu de grouper ; plus mince une fois l'anneau lancé, pour un doigt qui tremble. */
+private const val EDGE = 0.25f
+private const val EDGE_WHILE_HOLDING = 0.15f
+
 /** Where everything on the Start grid sits, in grid-local pixels. */
 class GridGeometry(
     val rects: Map<Long, Rect>,
@@ -58,6 +65,12 @@ class StartController {
     var groupProgress by mutableFloatStateOf(0f)
     /** La tuile glissée, sur la case où elle se poserait ; null tant que le doigt n'a pas vraiment bougé. */
     var landing by mutableStateOf<Tile?>(null)
+        private set
+    /** La case [landing] une fois les tuiles écartées pour elle. Tant qu'elle reste visée, le trou reste ouvert et aucun groupe ne démarre. */
+    var parted by mutableStateOf<Tile?>(null)
+        private set
+    /** Dernier endroit où le doigt s'est arrêté, à un dixième de case près. */
+    var restingAt by mutableStateOf(Offset.Zero)
         private set
     /** Top-level tiles as just dropped, shown until the saved layout catches up. */
     var droppedTiles by mutableStateOf<List<Tile>?>(null)
@@ -116,6 +129,7 @@ class StartController {
         grab = at - r.topLeft
         dragTopLeft = r.topLeft
         dragOrigin = at
+        restingAt = at
         moved = false
         dragId = hit.tile.id
     }
@@ -126,11 +140,17 @@ class StartController {
         dragTopLeft = finger - grab
         val step = geometry?.step ?: return
         if ((finger - dragOrigin).getDistance() > step / 2) moved = true
+        if ((finger - restingAt).getDistance() > step / 10) restingAt = finger
         retarget()
     }
 
     /** The grid scrolled under a stationary finger. */
     fun scrolledBy(dy: Float) = dragBy(Offset(0f, dy))
+
+    /** Le doigt s'est arrêté [PART_DELAY_MS] : ouvre la place, sauf au milieu d'une tuile à grouper, qui ne doit pas bouger. */
+    fun part() {
+        if (folderCandidateId == null) parted = landing
+    }
 
     /** Called once the pointer has rested on [folderCandidateId] long enough to mean "make a folder". */
     fun armFolder(candidate: Long) {
@@ -160,6 +180,7 @@ class StartController {
     fun dragCancel() {
         dragId = null
         landing = null
+        parted = null
         setCandidate(null)
     }
 
@@ -168,7 +189,8 @@ class StartController {
         val id = dragId ?: return
         val dragged = items.firstOrNull { it.tile.id == id } ?: return
         val own = g.rects[id] ?: return
-        landing = if (moved) TilePlacement.nearest(dragged.tile, dragTopLeft.x / g.step, dragTopLeft.y / g.step) else null
+        landing = if (moved) TilePlacement.nearest(dragged.tile, dragTopLeft.x / g.step, dragTopLeft.y / g.step, landing) else null
+        if (parted != landing) parted = null
         val center = dragTopLeft + Offset(own.width / 2, own.height / 2)
         val hovered = items.firstOrNull { it.tile.id != id && g.rects[it.tile.id]?.contains(center) == true }
         if (hovered == null) {
@@ -176,8 +198,8 @@ class StartController {
             return
         }
         val hr = g.rects.getValue(hovered.tile.id)
-        val inner = hr.deflate(min(hr.width, hr.height) * 0.25f)
-        val canGroup = dragged.tile.kind == TileKind.APP &&
+        val inner = hr.deflate(min(hr.width, hr.height) * if (folderCandidateId == hovered.tile.id) EDGE_WHILE_HOLDING else EDGE)
+        val canGroup = parted == null && dragged.tile.kind == TileKind.APP &&
             (hovered.tile.kind == TileKind.APP || hovered.tile.kind == TileKind.FOLDER)
         setCandidate(if (canGroup && center in inner) hovered.tile.id else null)
     }

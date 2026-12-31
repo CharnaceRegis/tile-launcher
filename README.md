@@ -37,8 +37,8 @@ One animation came back along the way: the tile you launch, and only that one, t
 **Edit mode** (long-press a tile)
 - The selected tile lifts and the others recede.
 - Corner buttons: unpin, resize (every size drawn in dots, one per cell, tap one), a brush (tile color, app icon), and a "…" menu (app shortcuts, rename folder).
-- Drag a tile anywhere, with auto-scroll at the screen edges. Tiles in the way move down.
-- Rest a dragged app on another app or folder for 3 seconds (a ring fills up), then drop, to group them. Drop earlier and the tile underneath moves down instead.
+- Drag a tile anywhere, with auto-scroll at the screen edges. Pause over the edge of a tile and the tiles in the way move down, so you drop into the space you see.
+- Rest a dragged app on the middle of another app or folder for 3 seconds (a ring fills up), then drop, to group them. Drop earlier and the tile underneath moves down instead.
 - Back or tapping empty space leaves edit mode.
 
 **Folders**
