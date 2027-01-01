@@ -69,6 +69,34 @@ class TilePlacementTest {
         assertEquals(TilePlacement.MAX_ROWS - 2, cell(0f, 1e9f).second)
     }
 
+    /** Cases visées successives, chacune partant de la précédente comme pendant un glissement. */
+    private fun aim(vararg at: Pair<Float, Float>): List<Pair<Int, Int>> {
+        var previous: Tile? = null
+        return at.map { (col, row) ->
+            TilePlacement.nearest(tile(1, MEDIUM), col, row, previous).also { previous = it }.let { it.col to it.row }
+        }
+    }
+
+    @Test
+    fun tremblingAroundHalfACellKeepsTheAimedCell() {
+        assertEquals(List(5) { 1 to 2 }, aim(1f to 2f, 1.6f to 2.6f, 1.4f to 2.4f, 1.6f to 2.6f, 1.4f to 2.4f))
+        assertEquals("en revenant", List(3) { 2 to 3 }, aim(2f to 3f, 1.4f to 2.4f, 1.6f to 2.6f))
+    }
+
+    @Test
+    fun goingPastTheMarginChangesTheAimedCell() {
+        assertEquals(listOf(1 to 2, 2 to 2, 1 to 2), aim(1f to 2f, 1.7f to 2f, 1.3f to 2f))
+        assertEquals(listOf(1 to 2, 1 to 3, 1 to 2), aim(1f to 2f, 1f to 2.7f, 1f to 2.3f))
+    }
+
+    @Test
+    fun aimedCellStaysInsideTheGridWhateverThePreviousOne() {
+        val outside = tile(1, MEDIUM, 5, TilePlacement.MAX_ROWS)
+        val out = TilePlacement.nearest(tile(1, MEDIUM), 5f, TilePlacement.MAX_ROWS.toFloat(), outside)
+        assertEquals(4 to TilePlacement.MAX_ROWS - 2, out.col to out.row)
+        assertEquals(listOf(0 to 0, 0 to 0), aim(0f to 0f, -0.6f to -3f))
+    }
+
     @Test
     fun tidyClosesHolesInReadingOrder() {
         // La liste n'est pas dans l'ordre de la grille, et la 5 est masquée.

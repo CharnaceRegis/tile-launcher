@@ -90,6 +90,7 @@ import com.tilelauncher.data.LayoutOps
 import com.tilelauncher.data.ShortcutRef
 import com.tilelauncher.data.StartItem
 import com.tilelauncher.data.Tile
+import com.tilelauncher.data.TilePlacement
 import com.tilelauncher.data.TileSize
 import com.tilelauncher.data.packTiles
 import com.tilelauncher.ui.theme.LocalMetro
@@ -112,6 +113,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
@@ -237,6 +239,19 @@ fun StartScreen(
         LaunchedEffect(openFolder == null) { if (openFolder == null) controller.openFolderId = null }
         val geometry = remember(tiles, cellPx) { computeGeometry(tiles, cellPx, gapPx) }
         controller.bind(geometry, items, actions, haptics)
+        // Pendant le glissement, les tuiles s'écartent déjà comme au lâcher. Affichage seulement : le geste vise
+        // toujours les places d'origine ([geometry]).
+        val parted = controller.parted
+        val shownRects = remember(geometry, parted) {
+            if (parted == null) geometry.rects
+            else computeGeometry(TilePlacement.place(tiles, parted.id, parted.col, parted.row), cellPx, gapPx).rects
+        }
+        LaunchedEffect(controller) {
+            snapshotFlow { Triple(controller.landing, controller.folderCandidateId, controller.restingAt) }.collectLatest {
+                delay(PART_DELAY_MS)
+                controller.part()
+            }
+        }
 
         val backdrop = rememberBackdrop(background, settings, Size(widthPx, viewportPx)) { scrollState.value }
 
@@ -310,7 +325,7 @@ fun StartScreen(
             ) {
                 items.filter { it.tile.id in geometry.rects }.forEach { item ->
                     key(item.tile.id) {
-                        val rect = geometry.rects.getValue(item.tile.id)
+                        val rect = shownRects.getValue(item.tile.id)
                         val isDragged = controller.dragId == item.tile.id
                         val target = rect.topLeft.round()
                         val position = remember { Animatable(target, IntOffset.VectorConverter) }
