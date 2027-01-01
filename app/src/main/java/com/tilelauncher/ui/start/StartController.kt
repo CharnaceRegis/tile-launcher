@@ -69,7 +69,7 @@ class StartController {
     /** La case [landing] une fois les tuiles écartées pour elle. Tant qu'elle reste visée, le trou reste ouvert et aucun groupe ne démarre. */
     var parted by mutableStateOf<Tile?>(null)
         private set
-    /** Dernier endroit où le doigt s'est arrêté, à un dixième de case près. */
+    /** Position du doigt, mise à jour par pas d'un dixième de case : tant qu'elle ne change pas, le doigt est arrêté. */
     var restingAt by mutableStateOf(Offset.Zero)
         private set
     /** Top-level tiles as just dropped, shown until the saved layout catches up. */

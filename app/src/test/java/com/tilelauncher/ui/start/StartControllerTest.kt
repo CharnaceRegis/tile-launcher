@@ -86,4 +86,13 @@ class StartControllerTest {
         moveTo(70f)
         assertEquals(1L, controller.folderCandidateId)
     }
+
+    @Test
+    fun onlyARealMoveCountsAsLeavingTheRestingPlace() {
+        val start = controller.restingAt
+        moveTo(start.y - 8f)
+        assertEquals("tremblement", start, controller.restingAt)
+        moveTo(start.y - 12f)
+        assertEquals("déplacement", controller.finger, controller.restingAt)
+    }
 }
