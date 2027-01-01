@@ -2,7 +2,7 @@
 assignee: CharnaceRegis
 created: 2026-12-31
 sensible: non
-status: in-progress
+status: implemented
 feature: static-tiles
 spec: —
 adr: —
